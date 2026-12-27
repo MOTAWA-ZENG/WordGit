@@ -64,6 +64,17 @@ pub struct FileLock {
     _file: File,
 }
 
+#[cfg(unix)]
+impl Drop for FileLock {
+    fn drop(&mut self) {
+        use std::os::fd::AsRawFd;
+        // A concurrent fork can keep this open file description alive until exec.
+        // Release the flock now so an immediate try_lock sees the guard's actual lifetime.
+        // SAFETY: the descriptor belongs to this guard and is still open during Drop.
+        unsafe { libc::flock(self._file.as_raw_fd(), libc::LOCK_UN) };
+    }
+}
+
 /// `Ok(None)` when another process already holds the lock.
 pub fn try_lock(path: &Path) -> Result<Option<FileLock>> {
     if let Some(parent) = path.parent() {
@@ -82,7 +93,7 @@ pub fn try_lock(path: &Path) -> Result<Option<FileLock>> {
     {
         use std::os::unix::io::AsRawFd;
         let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)?;
-        // SAFETY: flock on a descriptor we own; released when the file is closed.
+        // SAFETY: flock on a descriptor we own; the guard releases it on drop.
         let locked = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
         if locked == 0 {
             Ok(Some(FileLock { _file: file }))
@@ -97,10 +108,8 @@ pub fn try_lock(path: &Path) -> Result<Option<FileLock>> {
     }
 }
 
-/// Like [`try_lock`], but keeps retrying for up to `wait` before giving up. A lock that was just
-/// released can stay held for a moment: on Unix a child process forked by another thread shares
-/// the descriptor until it calls exec, and a WordGit operation that is just finishing on another
-/// thread or process releases a few milliseconds later.
+/// Like [`try_lock`], but retries for up to `wait` while another thread or process
+/// finishes its operation.
 pub fn lock_within(path: &Path, wait: std::time::Duration) -> Result<Option<FileLock>> {
     let deadline = std::time::Instant::now() + wait;
     loop {
@@ -397,6 +406,22 @@ mod tests {
         assert!(try_lock(&path).unwrap().is_none());
         drop(first);
         assert!(try_lock(&path).unwrap().is_some());
+        let _ = fs::remove_file(&path);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn dropping_lock_releases_it_even_with_an_inherited_descriptor() {
+        let path = std::env::temp_dir().join(format!("wg-lock-dup-{}", crate::random_hex(4)));
+        let first = try_lock(&path).unwrap().unwrap();
+        // Like a child between fork and exec, keep the same open file description alive.
+        let inherited = first._file.try_clone().unwrap();
+        assert!(try_lock(&path).unwrap().is_none());
+        drop(first);
+        let second = try_lock(&path).unwrap().expect("the first guard has been dropped");
+        drop(inherited);
+        assert!(try_lock(&path).unwrap().is_none());
+        drop(second);
         let _ = fs::remove_file(&path);
     }
 
