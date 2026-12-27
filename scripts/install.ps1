@@ -54,27 +54,151 @@ function Test-WordGitWindows10OrLater {
     $false
 }
 
-function Get-WordGitEnvironment {
-    if (-not [Environment]::Is64BitOperatingSystem -or -not (Test-WordGitWindows10OrLater)) {
-        throw 'WordGit 需要 64 位 Windows 10 或 Windows 11 系统，不支持 Windows 7 / 8.1 或 32 位 Windows。'
-    }
-    $wordPath = $null
-    foreach ($view in (Get-WordGitRegistryViews)) {
-        foreach ($hive in @([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryHive]::CurrentUser)) {
-            $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+function Resolve-WordGitWordExecutable([string]$RawValue) {
+    if ([string]::IsNullOrWhiteSpace($RawValue)) { return $null }
+    try {
+        $value = [Environment]::ExpandEnvironmentVariables($RawValue.Trim())
+        if ($value.StartsWith('"')) {
+            $closing = $value.IndexOf('"', 1)
+            if ($closing -gt 1) { $value = $value.Substring(1, $closing - 1) }
+            else { $value = $value.Trim('"') }
+        } elseif ($value -match '^(.*?WINWORD\.EXE)(?:\s|$)') {
+            $value = $Matches[1]
+        }
+        $candidate = $value.Trim().Trim('"')
+        if (-not $candidate -or -not [IO.Path]::IsPathRooted($candidate)) { return $null }
+        if ([IO.Path]::GetFileName($candidate) -ine 'WINWORD.EXE') { return $null }
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    } catch { }
+    $null
+}
+
+function Find-WordGitWordPath([Microsoft.Win32.RegistryKey[]]$RegistryBases = $null, [string[]]$ProgramFilesFolders = $null) {
+    $ownsBases = ($null -eq $RegistryBases)
+    $bases = @()
+    try {
+        if ($ownsBases) {
+            foreach ($view in (Get-WordGitRegistryViews)) {
+                foreach ($hive in @([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryHive]::CurrentUser)) {
+                    try { $bases += [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view) } catch { }
+                }
+            }
+        } else {
+            $bases = @($RegistryBases | Where-Object { $null -ne $_ })
+        }
+
+        # 1. App Paths\WINWORD.EXE (default value, then semicolon-separated Path entries).
+        foreach ($base in $bases) {
             try {
                 $key = $base.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\WINWORD.EXE')
                 if ($key) {
                     try {
-                        $candidate = ([string]$key.GetValue('')).Trim('"')
-                        if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) { $wordPath = $candidate }
+                        $found = Resolve-WordGitWordExecutable ([string]$key.GetValue(''))
+                        if ($found) { return $found }
+                        $pathList = [string]$key.GetValue('Path')
+                        if ($pathList) {
+                            foreach ($entry in ($pathList -split ';')) {
+                                $dir = [Environment]::ExpandEnvironmentVariables($entry.Trim().Trim('"'))
+                                if ($dir -and [IO.Path]::IsPathRooted($dir)) {
+                                    $found = Resolve-WordGitWordExecutable (Join-Path $dir 'WINWORD.EXE')
+                                    if ($found) { return $found }
+                                }
+                            }
+                        }
                     } finally { $key.Dispose() }
                 }
-            } finally { $base.Dispose() }
-            if ($wordPath) { break }
+            } catch { }
         }
-        if ($wordPath) { break }
+
+        # 2. Office Click-to-Run Configuration and versioned Word\InstallRoot.
+        foreach ($base in $bases) {
+            try {
+                $c2r = $base.OpenSubKey('SOFTWARE\Microsoft\Office\ClickToRun\Configuration')
+                if ($c2r) {
+                    try {
+                        $installPath = [Environment]::ExpandEnvironmentVariables(([string]$c2r.GetValue('InstallationPath')).Trim().Trim('"'))
+                        if ($installPath -and [IO.Path]::IsPathRooted($installPath)) {
+                            foreach ($rel in @('root\Office16\WINWORD.EXE', 'root\Office15\WINWORD.EXE', 'Office16\WINWORD.EXE', 'Office15\WINWORD.EXE')) {
+                                $found = Resolve-WordGitWordExecutable (Join-Path $installPath $rel)
+                                if ($found) { return $found }
+                            }
+                        }
+                    } finally { $c2r.Dispose() }
+                }
+            } catch { }
+            foreach ($ver in @('16.0', '15.0', '14.0')) {
+                try {
+                    $rootKey = $base.OpenSubKey("SOFTWARE\Microsoft\Office\$ver\Word\InstallRoot")
+                    if ($rootKey) {
+                        try {
+                            $dir = [Environment]::ExpandEnvironmentVariables(([string]$rootKey.GetValue('Path')).Trim().Trim('"'))
+                            if ($dir -and [IO.Path]::IsPathRooted($dir)) {
+                                $found = Resolve-WordGitWordExecutable (Join-Path $dir 'WINWORD.EXE')
+                                if ($found) { return $found }
+                            }
+                        } finally { $rootKey.Dispose() }
+                    }
+                } catch { }
+            }
+        }
+
+        # 3. COM Word.Application -> CLSID -> LocalServer32 (filename check rejects non-Word hijacks such as wps.exe).
+        foreach ($base in $bases) {
+            try {
+                $clsidKey = $base.OpenSubKey('SOFTWARE\Classes\Word.Application\CLSID')
+                if ($clsidKey) {
+                    $clsid = $null
+                    try { $clsid = ([string]$clsidKey.GetValue('')).Trim() } finally { $clsidKey.Dispose() }
+                    if ($clsid) {
+                        $serverKey = $base.OpenSubKey("SOFTWARE\Classes\CLSID\$clsid\LocalServer32")
+                        if ($serverKey) {
+                            try {
+                                $found = Resolve-WordGitWordExecutable ([string]$serverKey.GetValue(''))
+                                if ($found) { return $found }
+                            } finally { $serverKey.Dispose() }
+                        }
+                    }
+                }
+            } catch { }
+        }
+    } finally {
+        if ($ownsBases) {
+            foreach ($base in $bases) {
+                try { $base.Dispose() } catch { }
+            }
+        }
     }
+
+    # 4. Standard desktop Office install directories.
+    $folders = if ($null -ne $ProgramFilesFolders) {
+        @($ProgramFilesFolders)
+    } else {
+        @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)})
+    }
+    $seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($folder in $folders) {
+        if ([string]::IsNullOrWhiteSpace($folder)) { continue }
+        $trimmed = $folder.Trim().Trim('"')
+        if (-not $seen.Add($trimmed) -or -not [IO.Path]::IsPathRooted($trimmed)) { continue }
+        foreach ($rel in @(
+            'Microsoft Office\root\Office16\WINWORD.EXE',
+            'Microsoft Office\root\Office15\WINWORD.EXE',
+            'Microsoft Office\Office16\WINWORD.EXE',
+            'Microsoft Office\Office15\WINWORD.EXE',
+            'Microsoft Office\Office14\WINWORD.EXE'
+        )) {
+            $found = Resolve-WordGitWordExecutable (Join-Path $trimmed $rel)
+            if ($found) { return $found }
+        }
+    }
+    $null
+}
+
+function Get-WordGitEnvironment {
+    if (-not [Environment]::Is64BitOperatingSystem -or -not (Test-WordGitWindows10OrLater)) {
+        throw 'WordGit 需要 64 位 Windows 10 或 Windows 11 系统，不支持 Windows 7 / 8.1 或 32 位 Windows。'
+    }
+    $wordPath = Find-WordGitWordPath
     if (-not $wordPath) { throw '未找到 Windows 桌面版 Microsoft Word。请先安装 Word。' }
     $reader = New-Object IO.BinaryReader([IO.File]::OpenRead($wordPath))
     try {
