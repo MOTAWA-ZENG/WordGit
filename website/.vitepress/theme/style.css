@@ -988,3 +988,94 @@
     text-align: center;
   }
 }
+
+/* ---------- Hero: AI Training Notice (light default, dark override) ---------- */
+.wg-hero-ai-notice {
+  margin-top: 12px;
+  padding: 9px 13px;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  border-radius: 8px;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  background: rgba(254, 226, 226, 0.9);
+  color: #991b1b;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
+.wg-hero-ai-icon {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: #dc2626;
+}
+
+.wg-hero-ai-notice p {
+  margin: 0;
+}
+
+.wg-hero-ai-notice strong {
+  font-weight: 700;
+  color: #7f1d1d;
+}
+
+.wg-hero-ai-notice a {
+  display: block;
+  width: fit-content;
+  margin-top: 3px;
+  font-weight: 700;
+  color: #b91c1c;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #dc2626;
+  white-space: nowrap;
+}
+
+.wg-hero-ai-notice a:hover {
+  color: #7f1d1d;
+  text-decoration-color: #7f1d1d;
+}
+
+.wg-hero-ai-notice--en {
+  display: flex;
+  width: 100%;
+}
+
+.wg-hero-ai-notice--en p {
+  flex: 1;
+}
+
+.wg-hero-ai-notice--en a {
+  display: inline;
+  float: right;
+  margin-top: 0;
+  margin-left: 12px;
+}
+
+html.dark .wg-hero-ai-notice {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+}
+
+html.dark .wg-hero-ai-icon {
+  color: #f87171;
+}
+
+html.dark .wg-hero-ai-notice strong {
+  color: #fecaca;
+}
+
+html.dark .wg-hero-ai-notice a {
+  color: #ffffff;
+  text-decoration-color: #f87171;
+}
+
+html.dark .wg-hero-ai-notice a:hover {
+  color: #fecaca;
+  text-decoration-color: #fecaca;
+}

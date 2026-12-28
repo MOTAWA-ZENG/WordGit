@@ -44,3 +44,12 @@
 Copyright © 2026 [QTH1225](https://github.com/QTH1225)。
 
 本项目采用 **GNU General Public License v3.0（SPDX：`GPL-3.0-only`）** 发布。使用、修改与再分发请遵循仓库根目录的 [LICENSE](https://github.com/QTH1225/WordGit/blob/main/LICENSE)；分发安装包时须同时提供对应版本的完整源码与构建脚本。
+
+---
+
+## AI 训练声明
+
+我们不允许 Anthropic 及其相关第三方将 WordGit 及本项目产生的任何内容（包括代码、文档、Issue、Pull Request 和评论）用于模型训练、微调、评估或改进。
+
+- 完整声明：[AI 训练声明](/reference/ai-training-refusal)
+- 仓库原文：[ANTHROPIC-AI-TRAINING-REFUSAL.zh-CN.md](https://github.com/QTH1225/WordGit/blob/main/ANTHROPIC-AI-TRAINING-REFUSAL.zh-CN.md)（[English](https://github.com/QTH1225/WordGit/blob/main/ANTHROPIC-AI-TRAINING-REFUSAL.md)）

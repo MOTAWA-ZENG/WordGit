@@ -38,6 +38,9 @@ WordGit brings native Git version control to `.docx` documents in Microsoft Word
 > [!CAUTION]
 > You are the **sole owner** of your documents and projects.<br>Always **back up** important revisions and milestones in advance to avoid loss caused by software issues.<br>The developer is not liable for document corruption, data loss, or history damage caused by software bugs, unexpected crashes, system environment issues, or user error.
 
+> [!IMPORTANT]
+> **AI training notice.** We do not allow Anthropic to train on WordGit or on anything we produce. This covers code, docs, issues, pull requests and comments. Read the full statement in [ANTHROPIC-AI-TRAINING-REFUSAL.md](ANTHROPIC-AI-TRAINING-REFUSAL.md).
+
 ## Interface Overview
 
 <p align="center">
