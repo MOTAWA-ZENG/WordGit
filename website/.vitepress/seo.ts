@@ -45,8 +45,28 @@ export function toCleanRoute(relativePath: string): string {
   return normalized.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
 }
 
+function stripHtmlTags(input: string): string {
+  let result = input
+  let previous: string
+  do {
+    previous = result
+    result = result.replace(/<[^>]+>/g, '')
+  } while (result !== previous)
+  return result
+}
+
+function stripHtmlComments(input: string): string {
+  let result = input
+  let previous: string
+  do {
+    previous = result
+    result = result.replace(/<!--[\s\S]*?-->/g, '')
+  } while (result !== previous)
+  return result.replace(/<!--/g, '')
+}
+
 function cleanMarkdownLine(line: string): string {
-  return line
+  const cleaned = line
     .replace(/&#8288;/g, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
@@ -58,7 +78,7 @@ function cleanMarkdownLine(line: string): string {
     .replace(/__([^_]+)__/g, '$1')
     .replace(/\*([^*]+)\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
-    .replace(/<[^>]+>/g, '')
+  return stripHtmlTags(cleaned)
     .replace(/\{#[a-z0-9-_]+\}/gi, '')
     .replace(/"/g, "'")
     .replace(/\s+/g, ' ')
@@ -68,10 +88,11 @@ function cleanMarkdownLine(line: string): string {
 export function extractMarkdownDescription(rawMarkdown: string, isEn: boolean): string {
   const withoutBom = rawMarkdown.replace(/^\uFEFF/, '')
   const withoutFrontmatter = withoutBom.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, '')
-  const withoutCode = withoutFrontmatter
-    .replace(/```[\s\S]*?```/g, '\n')
-    .replace(/~~~[\s\S]*?~~~/g, '\n')
-    .replace(/<!--[\s\S]*?-->/g, '')
+  const withoutCode = stripHtmlComments(
+    withoutFrontmatter
+      .replace(/```[\s\S]*?```/g, '\n')
+      .replace(/~~~[\s\S]*?~~~/g, '\n')
+  )
 
   const collected: string[] = []
   let totalLen = 0
