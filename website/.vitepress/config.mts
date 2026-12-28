@@ -55,6 +55,7 @@ const zhNav: DefaultTheme.NavItem[] = [
       { text: '一键诊断、错误码与常见问题', link: '/reference/troubleshooting' },
       { text: '系统架构与安全机制', link: '/reference/architecture' },
       { text: '免责声明与开源许可', link: '/reference/disclaimer' },
+      { text: 'AI 训练声明', link: '/reference/ai-training-refusal' },
     ],
   },
   {
@@ -117,6 +118,7 @@ const zhSidebar: DefaultTheme.SidebarItem[] = [
       { text: '版本更新日志', link: '/reference/changelog' },
       { text: '系统架构与安全机制', link: '/reference/architecture' },
       { text: '免责声明与开源许可', link: '/reference/disclaimer' },
+      { text: 'AI 训练声明', link: '/reference/ai-training-refusal' },
       { text: '关于作者与赞赏', link: '/about' },
     ],
   },
@@ -170,6 +172,7 @@ const enNav: DefaultTheme.NavItem[] = [
       { text: 'Diagnostics, Error Codes & FAQ', link: '/en/reference/troubleshooting' },
       { text: 'Architecture & Security', link: '/en/reference/architecture' },
       { text: 'Disclaimer & License', link: '/en/reference/disclaimer' },
+      { text: 'AI Training Notice', link: '/en/reference/ai-training-refusal' },
     ],
   },
   {
@@ -232,6 +235,7 @@ const enSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Changelog', link: '/en/reference/changelog' },
       { text: 'Architecture & Security', link: '/en/reference/architecture' },
       { text: 'Disclaimer & License', link: '/en/reference/disclaimer' },
+      { text: 'AI Training Notice', link: '/en/reference/ai-training-refusal' },
       { text: 'About the Author', link: '/en/about' },
     ],
   },
@@ -313,7 +317,7 @@ export default defineConfig({
 
         footer: {
           message:
-            `基于 GPL-3.0-only 开源许可发布 · WordGit 为本地文档提供 Git 版本管理 · <a href="${base}about">关于作者</a> · <a href="${base}reference/disclaimer">免责声明</a>`,
+            `基于 GPL-3.0-only 开源许可发布 · WordGit 为本地文档提供 Git 版本管理 · <a href="${base}about">关于作者</a> · <a href="${base}reference/disclaimer">免责声明</a> · <a href="${base}reference/ai-training-refusal">AI 训练声明</a>`,
           copyright: 'Copyright © 2026 QTH1225',
         },
       },
@@ -367,7 +371,7 @@ export default defineConfig({
 
         footer: {
           message:
-            `Released under the GPL-3.0-only license · WordGit brings Git version control to local documents · <a href="${base}en/about">About</a> · <a href="${base}en/reference/disclaimer">Disclaimer</a>`,
+            `Released under the GPL-3.0-only license · WordGit brings Git version control to local documents · <a href="${base}en/about">About</a> · <a href="${base}en/reference/disclaimer">Disclaimer</a> · <a href="${base}en/reference/ai-training-refusal">AI Training Notice</a>`,
           copyright: 'Copyright © 2026 QTH1225',
         },
       },

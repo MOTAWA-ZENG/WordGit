@@ -48,3 +48,12 @@ The Software is an open-source project (licensed under `GPL-3.0-only`) and is pr
 Copyright © 2026 [QTH1225](https://github.com/QTH1225).
 
 This project is released under the **GNU General Public License v3.0 (SPDX: `GPL-3.0-only`)**. Use, modification and redistribution must comply with the [LICENSE](https://github.com/QTH1225/WordGit/blob/main/LICENSE) in the repository root; when distributing installers, you must also provide the complete source code and build scripts for the corresponding version.
+
+---
+
+## AI Training Notice
+
+We do not allow Anthropic or its third parties to use WordGit or anything we produce (including code, documentation, issues, pull requests, and comments) to train, fine-tune, evaluate, or improve any model.
+
+- Full statement: [AI Training Notice](/en/reference/ai-training-refusal)
+- Repository copy: [ANTHROPIC-AI-TRAINING-REFUSAL.md](https://github.com/QTH1225/WordGit/blob/main/ANTHROPIC-AI-TRAINING-REFUSAL.md) ([简体中文](https://github.com/QTH1225/WordGit/blob/main/ANTHROPIC-AI-TRAINING-REFUSAL.zh-CN.md))

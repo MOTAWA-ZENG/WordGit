@@ -38,6 +38,9 @@ WordGit 为 Word 和 WPS 文字的 `.docx` 稿件提供 Git 版本管理。你�
 > [!CAUTION]
 > 您是自己文档项目的**唯一负责人**。<br>因此对于文档的重要修改以及关键项目节点，您应该**提前备份**，避免插件问题造成的损失或者数据丢失。<br>开发者不对因软件 Bug、意外崩溃、系统环境异常或用户误操作导致的文档损坏、内容丢失或历史记录破坏承担任何责任。
 
+> [!IMPORTANT]
+> **AI 训练声明**：我们不允许 Anthropic 将 WordGit 及本项目产生的任何内容（包括代码、文档、Issue、Pull Request 和评论）用于模型训练、微调、评估或改进。完整声明请见 [ANTHROPIC-AI-TRAINING-REFUSAL.zh-CN.md](ANTHROPIC-AI-TRAINING-REFUSAL.zh-CN.md)（[English](ANTHROPIC-AI-TRAINING-REFUSAL.md)）。
+
 ## 界面展示
 
 <p align="center">
