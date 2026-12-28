@@ -38,6 +38,9 @@ WordGit 为 Word 和 WPS 文字的 `.docx` 稿件提供 Git 版本管理。你�
 > [!CAUTION]
 > 您是自己文档项目的**唯一负责人**。<br>因此对于文档的重要修改以及关键项目节点，您应该**提前备份**，避免插件问题造成的损失或者数据丢失。<br>开发者不对因软件 Bug、意外崩溃、系统环境异常或用户误操作导致的文档损坏、内容丢失或历史记录破坏承担任何责任。
 
+> [!IMPORTANT]
+> **AI 训练声明**：我们不允许 Anthropic 将 WordGit 及本项目产生的任何内容（包括代码、文档、Issue、Pull Request 和评论）用于模型训练、微调、评估或改进。完整声明请见 [ANTHROPIC-AI-TRAINING-REFUSAL.zh-CN.md](ANTHROPIC-AI-TRAINING-REFUSAL.zh-CN.md)（[English](ANTHROPIC-AI-TRAINING-REFUSAL.md)）。
+
 ## 界面展示
 
 <p align="center">
@@ -104,6 +107,8 @@ WordGit 为 Word 和 WPS 文字的 `.docx` 稿件提供 Git 版本管理。你�
 | Windows&nbsp;10&nbsp;/&nbsp;11&nbsp;x64 | [`WordGit-0.16.0-Setup.exe`](https://github.com/QTH1225/WordGit/releases/download/v0.16.0/WordGit-0.16.0-Setup.exe) 或 [`WordGit-0.16.0-windows.zip`](https://github.com/QTH1225/WordGit/releases/download/v0.16.0/WordGit-0.16.0-windows.zip) | 双击图形安装程序，或查看 [WPS 独立安装](docs/WPS.md#安装windows) |
 | Linux&nbsp;x86_64 | [`WordGit-0.16.0-linux-x86_64.tar.gz`](https://github.com/QTH1225/WordGit/releases/download/v0.16.0/WordGit-0.16.0-linux-x86_64.tar.gz) | 解压后运行 `./install.sh`，详见 [Linux WPS 安装](docs/WPS.md#安装linux) |
 | macOS<br>Apple&nbsp;Silicon&nbsp;/&nbsp;Intel | [`WordGit-0.16.0-macos-universal.tar.gz`](https://github.com/QTH1225/WordGit/releases/download/v0.16.0/WordGit-0.16.0-macos-universal.tar.gz) | 解压后双击 `Install.command` 或运行 `./install.sh`，详见 [macOS 安装](docs/MACOS.md) |
+
+**Linux 上的 LibreOffice Writer（实验性）** 支持本地 DOCX 和 ODT 的提交、历史、正文对比、分支与恢复。请参阅 [Writer 扩展安装与测试](docs/WRITER.md)。
 
 ### Windows 安装要求
 
@@ -207,6 +212,7 @@ WordGit/
 ├─ addins/
 │  ├─ word/             Word .NET COM 插件、侧栏，以及原生对比与修订合并
 │  ├─ wps/              WPS 文字 JS 加载项（Win / Linux / macOS）
+│  ├─ libreoffice/      LibreOffice Writer 扩展（Linux，实验性）
 │  └─ installer/        Windows 独立安装程序及其界面验证
 ├─ shared/              功能区唯一定义（ribbon.json）与多语言资源（i18n/zh-CN、en）
 ├─ tests/               内核联调、界面、侧栏首帧和安装测试

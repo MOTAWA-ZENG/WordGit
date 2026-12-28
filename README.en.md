@@ -38,6 +38,9 @@ WordGit brings native Git version control to `.docx` documents in Microsoft Word
 > [!CAUTION]
 > You are the **sole owner** of your documents and projects.<br>Always **back up** important revisions and milestones in advance to avoid loss caused by software issues.<br>The developer is not liable for document corruption, data loss, or history damage caused by software bugs, unexpected crashes, system environment issues, or user error.
 
+> [!IMPORTANT]
+> **AI training notice.** We do not allow Anthropic to train on WordGit or on anything we produce. This covers code, docs, issues, pull requests and comments. Read the full statement in [ANTHROPIC-AI-TRAINING-REFUSAL.md](ANTHROPIC-AI-TRAINING-REFUSAL.md).
+
 ## Interface Overview
 
 <p align="center">
@@ -105,6 +108,8 @@ Download from the [Online Download Center (version selector)](https://wordgit.cn
 | Linux&nbsp;x86_64 | [`WordGit-0.16.0-linux-x86_64.tar.gz`](https://github.com/QTH1225/WordGit/releases/download/v0.16.0/WordGit-0.16.0-linux-x86_64.tar.gz) | Extract and run `./install.sh` — see [Linux WPS guide](https://wordgit.cn/en/guide/wps-and-macos#installation-linux) |
 | macOS<br>Apple&nbsp;Silicon&nbsp;/&nbsp;Intel | [`WordGit-0.16.0-macos-universal.tar.gz`](https://github.com/QTH1225/WordGit/releases/download/v0.16.0/WordGit-0.16.0-macos-universal.tar.gz) | Extract and double-click `Install.command` (or `./install.sh`) — see [macOS guide](https://wordgit.cn/en/guide/wps-and-macos#install-macos) |
 
+**LibreOffice Writer on Linux (experimental)** supports commits, history, text comparison, branches and restore for local DOCX and ODT files. See the [Writer extension guide](docs/WRITER.en.md).
+
 ### Windows Requirements
 
 | Component | Requirement |
@@ -158,6 +163,7 @@ WordGit/
 ├─ addins/
 │  ├─ word/             Microsoft Word .NET COM add-in, task panes, native compare & merge
 │  ├─ wps/              WPS Writer JS add-in (Windows / Linux / macOS)
+│  ├─ libreoffice/      LibreOffice Writer extension (Linux, experimental)
 │  └─ installer/        Standalone Windows installer & smoke tests
 ├─ shared/              Single source of truth for Ribbon (`ribbon.json`) & i18n strings (`i18n/zh-CN`, `en`)
 ├─ tests/               Kernel, UI layout, task-pane first-frame & installer tests

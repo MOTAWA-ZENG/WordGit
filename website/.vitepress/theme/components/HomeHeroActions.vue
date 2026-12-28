@@ -13,7 +13,7 @@ import {
   resolveAsset,
 } from '../releases'
 
-const { link, pick } = useLocale()
+const { isEn, link, pick } = useLocale()
 
 const T = {
   zh: {
@@ -30,6 +30,9 @@ const T = {
     gpl: 'GPL-3.0 开源',
     rust: 'Rust 原生内核',
     local: '历史 100% 存本机',
+    aiNoticeLabel: '重要声明：',
+    aiNoticeText: '禁止 Anthropic 及其第三方将本项目（WordGit）用于 AI 模型训练。',
+    aiNoticeLink: '查看完整声明 →',
   },
   en: {
     download: 'Download & Install',
@@ -45,6 +48,9 @@ const T = {
     gpl: 'GPL-3.0 open source',
     rust: 'Native Rust core',
     local: 'History stays 100% local',
+    aiNoticeLabel: 'Notice: ',
+    aiNoticeText: 'Anthropic and its third parties may not use this project (WordGit) for AI model training.',
+    aiNoticeLink: 'Read full statement →',
   },
 }
 const t = computed(() => pick(T))
@@ -164,6 +170,18 @@ onMounted(async () => {
         </svg>
         {{ t.local }}
       </span>
+    </div>
+
+    <div class="wg-hero-ai-notice" :class="{ 'wg-hero-ai-notice--en': isEn }" role="note">
+      <svg class="wg-hero-ai-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 1.8L1.6 13.2h12.8L8 1.8z" />
+        <path d="M8 6.1v3.3" />
+        <circle cx="8" cy="11.4" r="0.55" fill="currentColor" stroke="none" />
+      </svg>
+      <p>
+        <strong>{{ t.aiNoticeLabel }}</strong>{{ t.aiNoticeText }}
+        <a :href="link('/reference/ai-training-refusal')">{{ t.aiNoticeLink }}</a>
+      </p>
     </div>
   </div>
 </template>

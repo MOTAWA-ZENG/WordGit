@@ -162,6 +162,63 @@ try {
     Assert-InstallTest ($installationPlan.WordBits -in @(32,64) -and $installationPlan.RegistryView -eq ('Registry' + $installationPlan.WordBits) -and
         (Test-Path -LiteralPath $installationPlan.WordPath -PathType Leaf)) 'Invalid Word path or architecture in setup plan'
 
+    # Multi-source Word detection (issue #21): App Paths default/Path, Click-to-Run, InstallRoot,
+    # COM LocalServer32 (ignoring non-Word hijacks such as wps.exe), and standard install folders.
+    $wordFixtureRoot = Join-Path $workspace 'word-detect'
+    $wordFakeDir = Join-Path $wordFixtureRoot 'Microsoft Office\root\Office16'
+    New-Item -ItemType Directory -Path $wordFakeDir -Force | Out-Null
+    $wordFakeExe = Join-Path $wordFakeDir 'WINWORD.EXE'
+    $wpsFakeExe = Join-Path $wordFakeDir 'wps.exe'
+    [IO.File]::WriteAllBytes($wordFakeExe, [byte[]](0))
+    [IO.File]::WriteAllBytes($wpsFakeExe, [byte[]](0))
+    Assert-InstallTest ((Resolve-WordGitWordExecutable ('"' + $wordFakeExe + '" /Automation')) -eq $wordFakeExe) 'Resolve-WordGitWordExecutable failed on quoted LocalServer32 command'
+    Assert-InstallTest ((Resolve-WordGitWordExecutable ($wordFakeExe + ' /n "%1"')) -eq $wordFakeExe) 'Resolve-WordGitWordExecutable failed on unquoted command line'
+    Assert-InstallTest ($null -eq (Resolve-WordGitWordExecutable ('"' + $wpsFakeExe + '" /Automation'))) 'Resolve-WordGitWordExecutable accepted wps.exe instead of WINWORD.EXE'
+    $wordEnvVarName = 'WORDGIT_TEST_WORD_DIR_' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+    [Environment]::SetEnvironmentVariable($wordEnvVarName, $wordFakeDir, 'Process')
+    try {
+        Assert-InstallTest ((Resolve-WordGitWordExecutable ("%$wordEnvVarName%\WINWORD.EXE")) -eq $wordFakeExe) 'Resolve-WordGitWordExecutable did not expand environment variables'
+    } finally {
+        [Environment]::SetEnvironmentVariable($wordEnvVarName, $null, 'Process')
+    }
+    $wordHive = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryView]::Registry64)
+    $wordSoftware = $wordBase = $null
+    $wordFixtureKey = 'WordGit-WordDetect-' + [Guid]::NewGuid().ToString('N')
+    try {
+        $wordSoftware = $wordHive.OpenSubKey('Software', $true)
+        $wordBase = $wordSoftware.CreateSubKey($wordFixtureKey)
+        $missingExe = Join-Path $wordFixtureRoot 'missing\WINWORD.EXE'
+        Assert-InstallTest ($null -eq (Find-WordGitWordPath @($wordBase) @((Join-Path $wordFixtureRoot 'empty')))) 'Empty fixture unexpectedly found Word'
+        # Fallback 4: standard Program Files folder.
+        Assert-InstallTest ((Find-WordGitWordPath @($wordBase) @($wordFixtureRoot)) -eq $wordFakeExe) 'Standard install directory fallback failed'
+        # Fallback 3: COM Word.Application ignores wps.exe hijack, accepts real WINWORD.EXE.
+        $wordClsid = '{000209FF-0000-0000-C000-000000000046}'
+        Set-WordGitRegistryValue $wordBase 'SOFTWARE\Classes\Word.Application\CLSID' '' $wordClsid
+        Set-WordGitRegistryValue $wordBase "SOFTWARE\Classes\CLSID\$wordClsid\LocalServer32" '' ('"' + $wpsFakeExe + '" /Automation')
+        Assert-InstallTest ($null -eq (Find-WordGitWordPath @($wordBase) @())) 'COM fallback accepted wps.exe hijack'
+        Set-WordGitRegistryValue $wordBase "SOFTWARE\Classes\CLSID\$wordClsid\LocalServer32" '' ('"' + $wordFakeExe + '" /Automation')
+        Assert-InstallTest ((Find-WordGitWordPath @($wordBase) @()) -eq $wordFakeExe) 'COM LocalServer32 fallback failed'
+        # Fallback 2: Click-to-Run InstallationPath and versioned InstallRoot.
+        Set-WordGitRegistryValue $wordBase "SOFTWARE\Classes\CLSID\$wordClsid\LocalServer32" '' $missingExe
+        Set-WordGitRegistryValue $wordBase 'SOFTWARE\Microsoft\Office\16.0\Word\InstallRoot' 'Path' $wordFakeDir
+        Assert-InstallTest ((Find-WordGitWordPath @($wordBase) @()) -eq $wordFakeExe) 'Word\InstallRoot fallback failed'
+        Set-WordGitRegistryValue $wordBase 'SOFTWARE\Microsoft\Office\16.0\Word\InstallRoot' 'Path' (Join-Path $wordFixtureRoot 'missing')
+        Set-WordGitRegistryValue $wordBase 'SOFTWARE\Microsoft\Office\ClickToRun\Configuration' 'InstallationPath' (Join-Path $wordFixtureRoot 'Microsoft Office')
+        Assert-InstallTest ((Find-WordGitWordPath @($wordBase) @()) -eq $wordFakeExe) 'Click-to-Run InstallationPath fallback failed'
+        # Priority 1: stale App Paths default falls back to semicolon-separated App Paths\Path.
+        Set-WordGitRegistryValue $wordBase 'SOFTWARE\Microsoft\Office\ClickToRun\Configuration' 'InstallationPath' (Join-Path $wordFixtureRoot 'missing')
+        Set-WordGitRegistryValue $wordBase 'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\WINWORD.EXE' '' $missingExe
+        Set-WordGitRegistryValue $wordBase 'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\WINWORD.EXE' 'Path' ((Join-Path $wordFixtureRoot 'missing') + ';' + $wordFakeDir)
+        Assert-InstallTest ((Find-WordGitWordPath @($wordBase) @()) -eq $wordFakeExe) 'App Paths\Path fallback failed'
+    } finally {
+        if ($wordBase) { $wordBase.Dispose() }
+        try { if ($wordSoftware) { $wordSoftware.DeleteSubKeyTree($wordFixtureKey, $false) } }
+        finally {
+            if ($wordSoftware) { $wordSoftware.Dispose() }
+            $wordHive.Dispose()
+        }
+    }
+
     # Simulate a locked-down corporate PC where system TEMP/TMP cannot be written to:
     # 1) explicit /temp <folder> succeeds for both /verify (embedded extraction) and /plan (PowerShell child process);
     # 2) running WordGit.Setup.exe from the extracted ZIP folder falls back automatically without touching blocked TEMP.
