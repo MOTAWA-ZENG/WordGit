@@ -7,7 +7,7 @@
 
 use crate::{data_directory, diagnostics, hints, ops::{self, Context}, settings};
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -256,6 +256,25 @@ pub fn router(state: AppState) -> Router {
                 let key = state.read().and_then(|running| running.ctx.settings.api_key());
                 match key { Ok(key) => Json(json!({ "apiKey": key })).into_response(), Err(error) => error_response(&error) }
             }),
+        )
+        // The Word for Mac pane uploads a returned draft chosen in a file picker: the web view only
+        // has the bytes, not a local path. Base64 of a 96 MB draft needs a larger body limit than
+        // the 2 MB default.
+        .route(
+            "/api/v1/review/upload",
+            post(|State(state): State<AppState>, Json(body): Json<ops::UploadReviewRequest>| async move {
+                let outcome = tokio::task::spawn_blocking(move || {
+                    let running = state.read()?;
+                    running.ctx.upload_review(&body)
+                })
+                .await;
+                match outcome {
+                    Ok(Ok(value)) => Json(value).into_response(),
+                    Ok(Err(error)) => error_response(&error),
+                    Err(_) => error_response(&Error::invalid(t!("service.internalError"))),
+                }
+            })
+            .layer(DefaultBodyLimit::max(132 * 1024 * 1024)),
         )
         .route(
             "/api/v1/diagnostics/export",

@@ -285,6 +285,15 @@ pub struct ImportRequest {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct UploadReviewRequest {
+    /// File name the user picked (a `.docx`).
+    pub name: String,
+    /// Base64 of the file, optionally as a `data:...;base64,` URL.
+    pub data: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MergeBranchRequest {
     pub document: String,
     pub source: String,
@@ -1012,7 +1021,8 @@ impl Context {
                 return false;
             }
             match PendingReview::load(paths, &draft_path) {
-                Ok(Some(review)) => same_doc_path(&review.original, original),
+                // 只有真正未完成的合并稿才阻塞绑定变更；已写回成功的审阅稿记录保留在 sessions 里备查，不再拦截。
+                Ok(Some(review)) => review.is_pending_merge() && same_doc_path(&review.original, original),
                 _ => false,
             }
         }
@@ -1694,6 +1704,34 @@ impl Context {
         history::extract_to_file(repo, incoming, &incoming_file)?;
         let same = repo.snapshot_checksum(basis)? == repo.snapshot_checksum(target)?;
         Ok((basis_file, target_file, incoming_file, same))
+    }
+
+    /// Saves a returned draft picked in the Word for Mac task pane (the web view can hand over
+    /// bytes, not a path) into a session folder and returns its path for `review/import`.
+    pub fn upload_review(&self, request: &UploadReviewRequest) -> Result<Value> {
+        let name = Path::new(request.name.trim()).file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if !name.to_ascii_lowercase().ends_with(".docx") {
+            return Err(Error::invalid(t!("ops.uploadBadFormat")));
+        }
+        let payload = match request.data.split_once(',') {
+            Some((head, rest)) if head.starts_with("data:") => rest,
+            _ => request.data.as_str(),
+        };
+        const UPLOAD_LIMIT: usize = 96 * 1024 * 1024;
+        if payload.len() > UPLOAD_LIMIT / 3 * 4 + 16 {
+            return Err(Error::invalid(t!("ops.uploadTooLarge")));
+        }
+        use base64::Engine;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(payload.trim())
+            .map_err(|_| Error::invalid(t!("ops.uploadBadData")))?;
+        if bytes.len() > UPLOAD_LIMIT {
+            return Err(Error::invalid(t!("ops.uploadTooLarge")));
+        }
+        let file = self.paths.new_session()?.join(name);
+        std::fs::write(&file, &bytes)?;
+        docx::validate_file(&file)?;
+        Ok(json!({ "file": file }))
     }
 
     /// Preserves the original return as a commit, optionally exposes it as a local branch, and

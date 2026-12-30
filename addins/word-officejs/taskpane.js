@@ -13,7 +13,7 @@
   var LANE_COLORS = ["#3370ff", "#2ea121", "#f0820f", "#c71585", "#008b8b", "#8a2be2"];
 
   var els = {};
-  var state = { path: "", status: null, busy: false, toastTimer: 0, modalOk: null, modalCancel: null };
+  var state = { path: "", status: null, busy: false, toastTimer: 0, modalOk: null, modalCancel: null, mergeCtx: null };
 
   // ---- helpers ------------------------------------------------------------------------------
 
@@ -36,6 +36,18 @@
   }
 
   function delay(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+
+  function isReviewSource(ref) { return String(ref || "").indexOf("refs/wordgit/reviews/") === 0; }
+
+  // 把文件读成 base64 分块拼接（避免一次 apply 参数过多）
+  function bufferToBase64(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var chunks = [];
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
+    }
+    return btoa(chunks.join(""));
+  }
 
   async function api(path, body) {
     var response;
@@ -66,6 +78,38 @@
     var text = errorText(error);
     if (error && error.hint) text += "\n提示：" + error.hint;
     return text;
+  }
+
+  function isBindingConflict(error) {
+    return !!error && error.code === "binding_conflict";
+  }
+
+  // Word for Mac 保存时会重写文档（换 inode，并可能补上 w:rsidRoot），内核的文件身份校验会因此把
+  // 同一份稿子当成「另一份文档」而拒绝提交。这里给一个明确的恢复入口：确认仍是同一份稿件时重新沿用原历史。
+  async function inheritBinding() {
+    if (state.busy || !state.path) return;
+    setBusy(true);
+    clearBanner();
+    try {
+      var listed = await api("storage/bindings", { action: "list", document: state.path });
+      await api("storage/bindings", { action: "inherit", document: state.path, token: listed.token || "" });
+      setBusy(false);
+      toast("已沿用原历史，可以继续提交了");
+      await refresh();
+    } catch (error) {
+      setBusy(false);
+      showError(error);
+    }
+  }
+
+  function showError(error) {
+    if (isBindingConflict(error)) {
+      setBanner("warn", "Word 保存文档后文件标识变了，WordGit 先暂停使用原历史以免认错稿。如果这仍是同一份稿件，可以重新沿用它。", [
+        { label: "仍是这份稿件，沿用原历史", run: inheritBinding }
+      ]);
+      return;
+    }
+    setBanner("error", describeError(error));
   }
 
   // ---- Word bridge --------------------------------------------------------------------------
@@ -150,7 +194,7 @@
 
   function setBusy(busy) {
     state.busy = busy;
-    [els.commitBtn, els.branchBtn, els.remoteLinkBtn, els.remoteEditBtn, els.remoteFetchBtn, els.remotePullBtn, els.remotePushBtn]
+    [els.commitBtn, els.branchBtn, els.remoteLinkBtn, els.remoteEditBtn, els.remoteFetchBtn, els.remotePullBtn, els.remotePushBtn, els.importReviewBtn, els.mergeBranchBtn]
       .forEach(function (button) { if (button) button.disabled = busy; });
     if (els.refreshBtn) els.refreshBtn.classList.toggle("spin", busy);
     Array.prototype.forEach.call(document.querySelectorAll(".row-actions button"), function (button) {
@@ -195,6 +239,7 @@
   function showEmpty(title, text) {
     els.commitCard.classList.add("hidden");
     els.remoteCard.classList.add("hidden");
+    els.collabCard.classList.add("hidden");
     els.historySec.classList.add("hidden");
     els.emptyTitle.textContent = title;
     els.emptyText.textContent = text || "";
@@ -204,6 +249,7 @@
   function showContent() {
     els.empty.classList.add("hidden");
     els.commitCard.classList.remove("hidden");
+    els.collabCard.classList.remove("hidden");
     els.historySec.classList.remove("hidden");
   }
 
@@ -361,8 +407,12 @@
       state.status = null;
       if (error.code === "offline" && !hadStatus) {
         showEmpty("连接不上 WordGit 本地服务", errorText(error));
+      } else if (isBindingConflict(error)) {
+        state.status = null;
+        showError(error);
+        if (!hadStatus) showEmpty("需要确认历史关联", "Word for Mac 保存文档时会重写文件，WordGit 先暂停使用原历史，避免认错稿件。确认还是同一份稿件后，点上方「仍是这份稿件，沿用原历史」即可继续。");
       } else if (hadStatus) {
-        setBanner("error", describeError(error));
+        showError(error);
       } else {
         showEmpty("读取版本信息失败", describeError(error));
       }
@@ -398,7 +448,7 @@
     } catch (error) {
       setBusy(false);
       if (error && error.local) setBanner("error", errorText(error));
-      else setBanner("error", describeError(error));
+      else showError(error);
     }
   }
 
@@ -420,7 +470,7 @@
       await reveal(result.file);
       toast("已生成预览副本，并在 Finder 中显示");
     } catch (error) {
-      setBanner("error", describeError(error));
+      showError(error);
     } finally {
       setBusy(false);
     }
@@ -435,7 +485,7 @@
       await reveal(result.file);
       toast(result.message || "已导出到文档所在文件夹");
     } catch (error) {
-      setBanner("error", describeError(error));
+      showError(error);
     } finally {
       setBusy(false);
     }
@@ -463,6 +513,7 @@
     $("modal").classList.add("hidden");
     state.modalOk = null;
     state.modalCancel = null;
+    state.mergeCtx = null;
   }
 
   function showModalError(message) {
@@ -524,7 +575,7 @@
     } catch (error) {
       setBusy(false);
       if (error && error.local) setBanner("error", errorText(error));
-      else setBanner("error", describeError(error));
+      else showError(error);
     } finally {
       if (state.busy) setBusy(false);
     }
@@ -546,7 +597,8 @@
           '<span class="br-name">' + esc(name) + "</span>" +
           (isCurrent ? '<span class="br-badge">当前</span>' : "") +
         "</button>" +
-        (isCurrent ? "" : '<button type="button" class="br-del" data-branch-del="' + esc(name) + '">删除</button>') +
+        (isCurrent ? "" : '<button type="button" class="br-merge" data-branch-merge="' + esc(name) + '">合并</button>' +
+          '<button type="button" class="br-del" data-branch-del="' + esc(name) + '">删除</button>') +
       "</div>";
     }).join("");
     return '<div class="br-list">' + (rows || '<div class="br-empty">还没有分支</div>') + "</div>" +
@@ -554,7 +606,7 @@
         '<input id="newBranchName" type="text" placeholder="新分支名称，例如 第二章改写" autocomplete="off" spellcheck="false" aria-label="新分支名称">' +
         '<button type="button" class="mini accent" id="newBranchBtn">新建分支</button>' +
       "</div>" +
-      '<div class="br-note">点其他分支可切换；新分支从当前最新版本创建，创建后仍停留在「' + esc(current) + "」。</div>";
+      '<div class="br-note">点其他分支可切换，点「合并」把该分支合入当前分支；新分支从当前最新版本创建，创建后仍停留在「' + esc(current) + "」。</div>";
   }
 
   function openBranchDialog() {
@@ -606,7 +658,7 @@
     } catch (error) {
       setBusy(false);
       if (error && error.local) setBanner("error", errorText(error));
-      else setBanner("error", describeError(error));
+      else showError(error);
     }
   }
 
@@ -649,7 +701,7 @@
       });
     } catch (error) {
       setBusy(false);
-      setBanner("error", describeError(error));
+      showError(error);
     }
   }
 
@@ -665,7 +717,7 @@
       openBranchDialog();
     } catch (error) {
       setBusy(false);
-      setBanner("error", describeError(error));
+      showError(error);
     }
   }
 
@@ -725,7 +777,7 @@
     } catch (error) {
       setBusy(false);
       if (state.status) renderRemote(state.status);
-      setBanner("error", describeError(error));
+      showError(error);
     }
   }
 
@@ -766,8 +818,10 @@
       setBusy(false);
       await refresh({ quiet: true });
       if (result.action === "merge") {
-        setBanner("info", "本地和远程各有新提交，需要合并后才能同步。Word 版目前只支持快进式拉取，合并审阅（M3）暂未提供；本次没有改动文档，可以先用原版 WordGit 完成合并。");
-      } else if (result.action === "commitFirst") {
+        await startMergeFlow(result.source);
+        return;
+      }
+      if (result.action === "commitFirst") {
         setBanner("warn", result.message || "当前稿还有未提交的修改，请先提交后再拉取。");
       } else {
         toast(result.message || "已是最新，没有需要拉取的内容");
@@ -776,7 +830,273 @@
       setBusy(false);
       if (state.status) renderRemote(state.status);
       if (error && error.local) setBanner("error", errorText(error));
-      else setBanner("error", describeError(error));
+      else showError(error);
+    }
+  }
+
+  // ---- review import & merge ----------------------------------------------------------------
+
+  function localHistory() {
+    return (state.status && state.status.history) || [];
+  }
+
+  function importDialogHtml() {
+    var status = state.status || {};
+    var head = status.head || "";
+    var options = localHistory().map(function (revision) {
+      var selected = revision.id === head ? " selected" : "";
+      var label = (revision.shortId || String(revision.id || "").slice(0, 8)) + " · " + (revision.subject || "(无说明)") + " · " + (revision.dateText || "");
+      return '<option value="' + esc(revision.id) + '"' + selected + ">" + esc(label) + "</option>";
+    }).join("");
+    var current = status.branch || "";
+    return '<div class="field"><label for="reviewFile">返稿文件（.docx）</label>' +
+        '<div class="file-row">' +
+          '<input id="reviewFile" type="text" placeholder="/Users/你/Downloads/导师返稿.docx" spellcheck="false" autocomplete="off">' +
+          '<button type="button" class="mini" id="pickReviewFileBtn">选择文件…</button>' +
+        "</div></div>" +
+      '<div class="field"><label for="reviewBasis">发给审阅人的版本（返稿基于哪一版改的）</label>' +
+        '<select id="reviewBasis">' + options + "</select></div>" +
+      '<div class="field"><label for="reviewer">审阅人</label>' +
+        '<input id="reviewer" type="text" placeholder="例如：王老师（留空记为「审阅人」）" autocomplete="off"></div>' +
+      '<div class="br-note">导入会先把返稿存为一个审阅归档（提交历史里可见），再合并到当前分支「' + esc(current) + "」。若当前稿有未提交的修改，会先自动提交一份「导入返稿前保存当前稿」。</div>";
+  }
+
+  function openImportDialog() {
+    if (state.busy || !canManageRemote()) return;
+    var status = state.status || {};
+    if (!status.head) {
+      toast("请先提交一个版本（把发给审阅人的那一版记下来），再导入返稿");
+      return;
+    }
+    openModal({
+      title: "导入返稿",
+      bodyHtml: importDialogHtml(),
+      okLabel: "导入并合并",
+      okClass: "primary",
+      onOpen: function () { var input = $("reviewFile"); if (input) input.focus(); },
+      onOk: function () { doImportReview(); }
+    });
+  }
+
+  function openMergeBranchDialog() {
+    if (state.busy || !canManageRemote()) return;
+    var current = (state.status && state.status.branch) || "";
+    var others = localBranches().filter(function (name) { return name !== current; });
+    var rows = others.map(function (name) {
+      return '<div class="br-row">' +
+        '<span class="br-pick"><span class="br-name">' + esc(name) + "</span></span>" +
+        '<button type="button" class="mini accent" data-branch-merge="' + esc(name) + '">合并到当前</button>' +
+      "</div>";
+    }).join("");
+    var body = '<div class="br-list">' + (rows || '<div class="br-empty">没有其他分支可以合并。先在「分支」里新建一个分支并在上面提交修改，再回来合并。</div>') + "</div>" +
+      '<div class="br-note">把所选分支的最新内容合入当前分支「' + esc(current) + '」。合并前请先提交当前稿的改动；若两边分叉后都有修改，会让你选择以哪边为准。</div>';
+    openModal({ title: "合并分支", bodyHtml: body, hideOk: true, cancelLabel: "关闭" });
+  }
+
+  async function pickReviewFile() {
+    var picker = els.reviewFilePicker;
+    var file = picker && picker.files && picker.files[0];
+    if (picker) picker.value = "";
+    if (!file) return;
+    var error = $("modalError");
+    if (error) error.classList.add("hidden");
+    if (!/\.docx$/i.test(file.name)) {
+      showModalError("只支持 .docx 格式的返稿文件。");
+      return;
+    }
+    if (file.size > 96 * 1024 * 1024) {
+      showModalError("返稿文件太大（超过 96 MB）。");
+      return;
+    }
+    try {
+      var buffer = await file.arrayBuffer();
+      var result = await api("review/upload", { name: file.name, data: bufferToBase64(buffer) });
+      var field = $("reviewFile");
+      if (field) { field.value = result.file; field.classList.remove("shake"); }
+      toast("已选择返稿：" + file.name);
+    } catch (failure) {
+      showModalError(describeError(failure));
+    }
+  }
+
+  async function doImportReview() {
+    if (state.busy) return;
+    var fileInput = $("reviewFile");
+    var file = fileInput ? String(fileInput.value || "").trim() : "";
+    if (!file) { shakeField(fileInput); return; }
+    var basisInput = $("reviewBasis");
+    var basis = basisInput ? String(basisInput.value || "") : ((state.status && state.status.head) || "");
+    if (!basis) { showModalError("缺少基准版本：请刷新后重新打开本窗口。"); return; }
+    var reviewerInput = $("reviewer");
+    var reviewer = reviewerInput ? String(reviewerInput.value || "").trim() : "";
+    var before = { branch: (state.status && state.status.branch) || "", head: (state.status && state.status.head) || "" };
+    closeModal();
+    setBusy(true);
+    clearBanner();
+    setRemoteBusyLabel("正在归档并合并返稿…");
+    try {
+      await saveOrExplain();
+      var current = await api("status", { document: state.path });
+      if (!current.head || current.branch !== before.branch || current.head !== before.head) {
+        throw new Error("分支或版本在操作期间发生了变化，请点右上角刷新后重新导入。");
+      }
+      var head = current.head;
+      if (current.workingState !== "clean") {
+        var committed = await api("commit", {
+          document: state.path, message: "导入返稿前保存当前稿", author: "",
+          expectedHead: head, expectedBranch: current.branch
+        });
+        head = committed.commit || head;
+      }
+      var body = { document: state.path, file: file, basis: basis, archiveOnly: true, expectedHead: head, expectedBranch: current.branch };
+      if (reviewer) body.reviewer = reviewer;
+      var imported = await api("review/import", body);
+      setBusy(false);
+      toast(imported.message || "返稿已归档");
+      await refresh({ quiet: true });
+      await startMergeFlow(imported.source, { summary: imported.message || "" });
+    } catch (failure) {
+      setBusy(false);
+      if (state.status) renderRemote(state.status);
+      if (failure && failure.local) setBanner("error", errorText(failure));
+      else showError(failure);
+    }
+  }
+
+  // 拉取分叉、分支合并、返稿合并共用：向内核要三份文件，再让用户确认合并结果。
+  async function startMergeFlow(source, options) {
+    if (!source || state.busy || !state.path) return;
+    setBusy(true);
+    clearBanner();
+    setRemoteBusyLabel("正在准备合并…");
+    try {
+      var ctx = await api("merge/context", { document: state.path, source: source });
+      setBusy(false);
+      if (ctx.upToDate) {
+        toast(ctx.message || "该分支已经合入当前分支，无需再合并");
+        await refresh({ quiet: true });
+        return;
+      }
+      if (state.status) renderRemote(state.status);
+      openMergeDialog(ctx, options || {});
+    } catch (failure) {
+      setBusy(false);
+      if (state.status) renderRemote(state.status);
+      showError(failure);
+    }
+  }
+
+  function mergeSourceLabel(ctx) {
+    var source = String((ctx && ctx.sourceBranch) || "");
+    if (isReviewSource(source)) return "返稿";
+    if (source.indexOf("refs/remotes/") === 0) return "远程更新";
+    return "分支「" + source + "」";
+  }
+
+  function readMergeMessage() {
+    var input = $("mergeMessage");
+    var value = input ? String(input.value || "").trim() : "";
+    if (!value) { shakeField(input); return ""; }
+    return value;
+  }
+
+  function focusMergeMessage() {
+    var input = $("mergeMessage");
+    if (input) { input.focus(); input.select && input.select(); }
+  }
+
+  function openMergeDialog(ctx, options) {
+    var target = ctx.targetBranch || ((state.status && state.status.branch) || "");
+    var source = String(ctx.sourceBranch || "");
+    var review = isReviewSource(source);
+    var label = mergeSourceLabel(ctx);
+    var defaultMessage = review ? "合并返稿" : ("合并 " + label + " 到 " + target);
+    var summary = options && options.summary ? '<div class="merge-summary">' + esc(options.summary) + "</div>" : "";
+    var messageField = '<div class="field merge-message"><label for="mergeMessage">合并说明</label>' +
+      '<input id="mergeMessage" type="text" value="' + esc(defaultMessage) + '" spellcheck="false" autocomplete="off"></div>';
+    var closeNote = '<div class="modal-note">合并结果会写回磁盘并记成一次新提交。写回后 Word 里显示的仍是合并前的内容：请立即关闭本文档（不要保存）再重新打开。</div>';
+    var title = "合并到「" + target + "」";
+    if (ctx.basisIsTarget) {
+      var lead = review
+        ? "返稿要合入当前分支 <b>" + esc(target) + "</b>。"
+        : "「" + esc(label) + "」有新的内容要合入当前分支 <b>" + esc(target) + "</b>。";
+      var body = summary + "<div>" + lead + "</div>" +
+        '<div class="modal-note">分叉之后「' + esc(target) + '」没有新提交，合并结果就是' + esc(label) + "的最新内容，可以直接采用。</div>" +
+        (review ? '<div class="modal-note">返稿里的修订标记和批注会原样保留：重新打开文档后可在 Word「审阅」里逐条接受或拒绝，再保存并提交。</div>' : "") +
+        messageField + closeNote;
+      openModal({
+        title: title,
+        bodyHtml: body,
+        okLabel: "合并并写回",
+        okClass: "primary",
+        onOpen: focusMergeMessage,
+        onOk: function () {
+          var message = readMergeMessage();
+          if (!message) return;
+          applyMerge(ctx, "incoming", message);
+        }
+      });
+      return;
+    }
+    var both = summary +
+      "<div>分叉之后，「<b>" + esc(target) + "</b>」和" + esc(label) + "都有修改。</div>" +
+      '<div class="merge-warn">Word for Mac 没有「比较文档」接口，无法像 WPS / Windows 版那样自动生成带修订的逐段合并稿。请选择这份合并结果以哪边为准：</div>' +
+      messageField +
+      '<div class="merge-choices">' +
+        '<button type="button" class="merge-choice" data-merge-side="incoming">' +
+          '<span class="merge-choice-title">采用' + esc(label) + "的内容</span>" +
+          '<span class="merge-choice-text">整份使用' + esc(label) + "；「" + esc(target) + "」分叉后的改动不进入新版本（仍可在提交历史里找回）。</span>" +
+        "</button>" +
+        '<button type="button" class="merge-choice" data-merge-side="target">' +
+          '<span class="merge-choice-title">保留「' + esc(target) + "」当前内容</span>" +
+          '<span class="merge-choice-text">不改文档，只把这次合并记入历史（之后可删除来源分支）。想手动挑选两边改动，可先「预览」来源内容再自行粘贴。</span>' +
+        "</button>" +
+      "</div>" +
+      '<div class="modal-note">要逐段保留两边改动：先选「保留当前稿」合并，再点「导出」把' + esc(label) + "导出成 docx，把需要的段落复制进当前稿后提交。</div>" +
+      closeNote;
+    openModal({ title: title, bodyHtml: both, hideOk: true, cancelLabel: "取消" });
+    state.mergeCtx = ctx;
+  }
+
+  // side = "incoming"（采用来源整份内容）或 "target"（保留当前分支内容）
+  async function applyMerge(ctx, side, message) {
+    closeModal();
+    setBusy(true);
+    clearBanner();
+    setRemoteBusyLabel("正在合并并写回…");
+    var plan = null;
+    try {
+      var draft = side === "incoming" ? ctx.incoming : ctx.target;
+      if (!draft) throw new Error("内核没有返回可用的合并文件，请重试。");
+      var review = ctx.review || {};
+      await api("merge/register", {
+        draft: draft,
+        review: {
+          original: review.original || state.path,
+          head: review.head,
+          branch: review.branch,
+          sourceBranch: review.sourceBranch || ctx.sourceBranch || null,
+          sourceTip: review.sourceTip || null,
+          applyToOriginal: false,
+          recordOnlyMerge: false
+        }
+      });
+      var prepared = await api("merge/finish", { draft: draft, message: message, author: "" });
+      plan = prepared.plan;
+      var done = await api("plan/apply", { plan: plan });
+      plan = null;
+      setBusy(false);
+      await refresh({ quiet: true });
+      var lead = (done && done.message) ? done.message + "\n\n" : "";
+      setBanner("warn",
+        lead + "合并结果已写入磁盘。Word 中显示的仍是合并前的内容：请立即关闭此文档（不要保存），再重新打开该文件，才能看到合并后的版本。",
+        [{ label: "关闭文档", run: closeDocument }]);
+    } catch (failure) {
+      if (plan) { try { await api("plan/cancel", { plan: plan }); } catch (e) { /* 释放文档锁，忽略清理失败 */ } }
+      setBusy(false);
+      if (state.status) renderRemote(state.status);
+      if (failure && failure.local) setBanner("error", errorText(failure));
+      else showError(failure);
     }
   }
 
@@ -814,6 +1134,10 @@
     els.remotePullBtn.addEventListener("click", pullRemote);
     els.remotePushBtn.addEventListener("click", pushRemote);
 
+    els.importReviewBtn.addEventListener("click", openImportDialog);
+    els.mergeBranchBtn.addEventListener("click", openMergeBranchDialog);
+    if (els.reviewFilePicker) els.reviewFilePicker.addEventListener("change", pickReviewFile);
+
     $("modalBody").addEventListener("click", function (event) {
       var target = event.target;
       if (!target || !target.closest) return;
@@ -823,6 +1147,22 @@
         if (name && name !== (state.status && state.status.branch)) askSwitchBranch(name);
         return;
       }
+      var mergeBranch = target.closest("[data-branch-merge]");
+      if (mergeBranch) {
+        var mergeName = mergeBranch.getAttribute("data-branch-merge");
+        if (mergeName) { closeModal(); startMergeFlow(mergeName); }
+        return;
+      }
+      var sideButton = target.closest("[data-merge-side]");
+      if (sideButton) {
+        var side = sideButton.getAttribute("data-merge-side");
+        var pending = state.mergeCtx;
+        if (!pending || !side) return;
+        var message = readMergeMessage();
+        if (!message) return;
+        applyMerge(pending, side, message);
+        return;
+      }
       var del = target.closest("[data-branch-del]");
       if (del) {
         var doomed = del.getAttribute("data-branch-del");
@@ -830,6 +1170,11 @@
         return;
       }
       if (target.closest("#newBranchBtn")) createBranch();
+      if (target.closest("#pickReviewFileBtn")) {
+        var picker = els.reviewFilePicker;
+        if (picker && typeof picker.click === "function") picker.click();
+        return;
+      }
     });
     $("modalBody").addEventListener("keydown", function (event) {
       if (event.key === "Enter" && event.target && event.target.id === "newBranchName") {
@@ -883,6 +1228,10 @@
     els.remoteFetchBtn = $("remoteFetchBtn");
     els.remotePullBtn = $("remotePullBtn");
     els.remotePushBtn = $("remotePushBtn");
+    els.collabCard = $("collabCard");
+    els.importReviewBtn = $("importReviewBtn");
+    els.mergeBranchBtn = $("mergeBranchBtn");
+    els.reviewFilePicker = $("reviewFilePicker");
     els.message = $("message");
     els.commitBtn = $("commitBtn");
     els.historySec = $("historySec");
