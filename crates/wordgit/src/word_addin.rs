@@ -19,8 +19,12 @@ pub const PREFIX: &str = "/word-addin/";
 const INDEX_HTML: &str = include_str!("../../../addins/word-officejs/taskpane.html");
 const TASKPANE_CSS: &str = include_str!("../../../addins/word-officejs/taskpane.css");
 const TASKPANE_JS: &str = include_str!("../../../addins/word-officejs/taskpane.js");
+const COMMANDS_HTML: &str = include_str!("../../../addins/word-officejs/commands.html");
+const COMMANDS_JS: &str = include_str!("../../../addins/word-officejs/commands.js");
+const ICON_16: &[u8] = include_bytes!("../../../addins/word-officejs/icon-16.png");
 const ICON_32: &[u8] = include_bytes!("../../../addins/word-officejs/icon-32.png");
 const ICON_64: &[u8] = include_bytes!("../../../addins/word-officejs/icon-64.png");
+const ICON_80: &[u8] = include_bytes!("../../../addins/word-officejs/icon-80.png");
 
 fn asset(content_type: &'static str, body: impl Into<axum::body::Body>, cache: &'static str) -> Response {
     let mut response = Response::new(body.into());
@@ -36,9 +40,13 @@ pub async fn serve(State(state): State<AppState>, uri: Uri) -> Response {
         "" | "index.html" | "taskpane.html" => asset("text/html; charset=utf-8", INDEX_HTML, "no-cache"),
         "taskpane.css" => asset("text/css; charset=utf-8", TASKPANE_CSS, "no-cache"),
         "taskpane.js" => asset("application/javascript; charset=utf-8", TASKPANE_JS, "no-cache"),
+        "commands.html" => asset("text/html; charset=utf-8", COMMANDS_HTML, "no-cache"),
+        "commands.js" => asset("application/javascript; charset=utf-8", COMMANDS_JS, "no-cache"),
         "config.js" => asset("application/javascript; charset=utf-8", config_script(&state), "no-store"),
+        "icon-16.png" => asset("image/png", ICON_16, "max-age=600"),
         "icon-32.png" => asset("image/png", ICON_32, "max-age=600"),
         "icon-64.png" => asset("image/png", ICON_64, "max-age=600"),
+        "icon-80.png" => asset("image/png", ICON_80, "max-age=600"),
         _ => (StatusCode::NOT_FOUND, "not found").into_response(),
     }
 }
@@ -62,6 +70,7 @@ mod tests {
     fn assets_are_embedded() {
         assert!(INDEX_HTML.contains("/word-addin/taskpane.js"));
         assert!(TASKPANE_JS.contains("/api/v1/"));
-        assert!(!ICON_32.is_empty() && !ICON_64.is_empty());
+        assert!(COMMANDS_HTML.contains("/word-addin/commands.js"));
+        assert!(!ICON_16.is_empty() && !ICON_32.is_empty() && !ICON_64.is_empty() && !ICON_80.is_empty());
     }
 }

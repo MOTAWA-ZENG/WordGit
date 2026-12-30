@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+           xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
            xsi:type="TaskPaneApp">
   <Id>9b0c7d1e-4f52-4c1a-9d3e-6a7b8c9d0e11</Id>
   <Version>0.16.0.0</Version>
   <ProviderName>WordGit</ProviderName>
   <DefaultLocale>zh-CN</DefaultLocale>
-  <DisplayName DefaultValue="WordGit for Word"/>
-  <Description DefaultValue="为 Word 文档提供 Git 版本管理：提交版本、查看提交图、预览/导出/恢复旧版。"/>
+  <DisplayName DefaultValue="WordGit"/>
+  <Description DefaultValue="为 Word 文档提供 Git 版本管理：提交版本、查看提交图、预览/导出/恢复旧版、分支与远程同步、导入返稿并合并。"/>
   <IconUrl DefaultValue="http://localhost:{{PORT}}/word-addin/icon-32.png"/>
-  <HighResolutionIconUrl DefaultValue="http://localhost:{{PORT}}/word-addin/icon-64.png"/>
-  <SupportUrl DefaultValue="https://github.com/QTH1225/WordGit"/>
+  <HighResolutionIconUrl DefaultValue="http://localhost:{{PORT}}/word-addin/icon-80.png"/>
+  <SupportUrl DefaultValue="https://github.com/MOTAWA-ZENG/WordGit"/>
   <AppDomains>
     <AppDomain>http://localhost:{{PORT}}</AppDomain>
   </AppDomains>
@@ -18,7 +20,67 @@
     <Host Name="Document"/>
   </Hosts>
   <DefaultSettings>
-    <SourceLocation DefaultValue="http://localhost:{{PORT}}/word-addin/"/>
+    <SourceLocation DefaultValue="http://localhost:{{PORT}}/word-addin/taskpane.html"/>
   </DefaultSettings>
   <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Requirements>
+      <bt:Sets DefaultMinVersion="1.1">
+        <bt:Set Name="WordApi"/>
+      </bt:Sets>
+    </Requirements>
+    <Hosts>
+      <Host xsi:type="Document">
+        <DesktopFormFactor>
+          <FunctionFile resid="Commands.Url"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="WordGit.Group">
+                <Label resid="Group.Label"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16x16"/>
+                  <bt:Image size="32" resid="Icon.32x32"/>
+                  <bt:Image size="80" resid="Icon.80x80"/>
+                </Icon>
+                <Control xsi:type="Button" id="WordGit.OpenTaskpane">
+                  <Label resid="TaskpaneButton.Label"/>
+                  <Supertip>
+                    <Title resid="TaskpaneButton.Label"/>
+                    <Description resid="TaskpaneButton.Tooltip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16"/>
+                    <bt:Image size="32" resid="Icon.32x32"/>
+                    <bt:Image size="80" resid="Icon.80x80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>WordGit.Taskpane</TaskpaneId>
+                    <SourceLocation resid="Taskpane.Url"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16x16" DefaultValue="http://localhost:{{PORT}}/word-addin/icon-16.png"/>
+        <bt:Image id="Icon.32x32" DefaultValue="http://localhost:{{PORT}}/word-addin/icon-32.png"/>
+        <bt:Image id="Icon.80x80" DefaultValue="http://localhost:{{PORT}}/word-addin/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Commands.Url" DefaultValue="http://localhost:{{PORT}}/word-addin/commands.html"/>
+        <bt:Url id="Taskpane.Url" DefaultValue="http://localhost:{{PORT}}/word-addin/taskpane.html"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Group.Label" DefaultValue="WordGit"/>
+        <bt:String id="TaskpaneButton.Label" DefaultValue="WordGit 版本管理"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="TaskpaneButton.Tooltip" DefaultValue="打开 WordGit 任务窗格：提交版本、查看提交图、分支与远程同步、导入返稿并合并。"/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
 </OfficeApp>
