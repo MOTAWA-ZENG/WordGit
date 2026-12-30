@@ -2356,6 +2356,43 @@ impl Context {
         Ok(json!({ "ok": true }))
     }
 
+    /// The on-disk identity of `request.document` without opening any repository or hashing the
+    /// content. The Word for Mac task pane polls this around `Word.Document.save()`: Word
+    /// replaces the saved file asynchronously after the Office.js call resolves, so the pane
+    /// waits for this stamp to change and settle before asking the kernel to commit or restore.
+    pub fn document_stamp(&self, request: &DocumentRequest) -> Result<Value> {
+        let raw = request.document.trim();
+        if raw.is_empty() {
+            return Err(Error::invalid(t!("ops.saveLocalFirst")));
+        }
+        if raw.contains("://") {
+            return Err(Error::invalid(t!("ops.cloudDocument")));
+        }
+        let path = fsutil::full_path(Path::new(raw));
+        let is_docx = path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("docx"));
+        if !is_docx {
+            return Err(Error::invalid(t!("ops.docxOnly")));
+        }
+        let meta = match std::fs::metadata(&path) {
+            Ok(meta) => meta,
+            Err(_) => return Ok(json!({ "exists": false })),
+        };
+        let modified_ns = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        #[cfg(unix)]
+        let (device, ino) = {
+            use std::os::unix::fs::MetadataExt;
+            (meta.dev(), meta.ino())
+        };
+        #[cfg(not(unix))]
+        let (device, ino) = (0u64, 0u64);
+        Ok(json!({ "exists": true, "size": meta.len(), "modifiedNs": modified_ns, "device": device, "ino": ino }))
+    }
+
     // ---- projects ----------------------------------------------------------------------------
 
     /// The project of `request.document` (a merge draft counts as its original) or of the
@@ -3028,6 +3065,22 @@ mod tests {
         assert!(document_path("").is_err());
         assert!(document_path("https://x/y.docx").is_err());
         assert!(document_path("/tmp/a.doc").is_err());
+    }
+
+    #[test]
+    fn document_stamp_reports_disk_identity() {
+        let (root, ctx) = test_context("stamp");
+        let doc = root.join("paper.docx");
+        let request = |path: &Path| serde_json::from_value::<DocumentRequest>(json!({ "document": path })).unwrap();
+        assert_eq!(ctx.document_stamp(&request(&doc)).unwrap()["exists"], json!(false));
+        std::fs::write(&doc, b"one").unwrap();
+        let first = ctx.document_stamp(&request(&doc)).unwrap();
+        assert_eq!(first["exists"], json!(true));
+        assert_eq!(first["size"], json!(3));
+        assert!(first["modifiedNs"].as_u64().unwrap() > 0);
+        assert!(ctx.document_stamp(&request(Path::new("https://x/y.docx"))).is_err());
+        assert!(ctx.document_stamp(&request(Path::new("/tmp/a.doc"))).is_err());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="TaskPaneApp">
+  <Id>9b0c7d1e-4f52-4c1a-9d3e-6a7b8c9d0e11</Id>
+  <Version>0.16.0.0</Version>
+  <ProviderName>WordGit</ProviderName>
+  <DefaultLocale>zh-CN</DefaultLocale>
+  <DisplayName DefaultValue="WordGit for Word"/>
+  <Description DefaultValue="为 Word 文档提供 Git 版本管理：提交版本、查看提交图、预览/导出/恢复旧版。"/>
+  <IconUrl DefaultValue="http://localhost:{{PORT}}/word-addin/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="http://localhost:{{PORT}}/word-addin/icon-64.png"/>
+  <SupportUrl DefaultValue="https://github.com/QTH1225/WordGit"/>
+  <AppDomains>
+    <AppDomain>http://localhost:{{PORT}}</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Document"/>
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="http://localhost:{{PORT}}/word-addin/"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>
