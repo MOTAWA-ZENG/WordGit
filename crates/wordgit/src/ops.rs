@@ -461,6 +461,15 @@ pub struct WorkspacePathRequest {
     pub path: PathBuf,
 }
 
+/// Native macOS open dialog for the Word for Mac task pane (a web view cannot read a local
+/// folder path by itself). `kind` is `folder` or `file`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChooseRequest {
+    #[serde(default)]
+    pub kind: Option<String>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceCreateRequest {
@@ -2392,6 +2401,43 @@ impl Context {
         }
         reveal_in_os(&target)?;
         Ok(json!({ "ok": true }))
+    }
+
+    /// Pops a native macOS choose-folder / choose-file dialog for the task pane and returns the
+    /// chosen POSIX path. A cancelled dialog is a normal result, not an error.
+    pub fn workspace_choose(&self, request: &ChooseRequest) -> Result<Value> {
+        #[cfg(target_os = "macos")]
+        {
+            let folder = request.kind.as_deref() != Some("file");
+            let script = if folder {
+                format!("POSIX path of (choose folder with prompt \"{}\")", t!("ops.chooseFolderPrompt"))
+            } else {
+                format!("POSIX path of (choose file with prompt \"{}\")", t!("ops.chooseFilePrompt"))
+            };
+            let output = std::process::Command::new("/usr/bin/osascript")
+                .arg("-e")
+                .arg(script)
+                .output()
+                .map_err(|error| Error::invalid(t!("ops.chooseFailed", error = error)))?;
+            if output.status.success() {
+                let raw = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if raw.is_empty() {
+                    return Ok(json!({ "cancelled": true }));
+                }
+                let path = if raw == "/" { raw } else { raw.trim_end_matches('/').to_string() };
+                return Ok(json!({ "path": path }));
+            }
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            if stderr.contains("-128") || stderr.to_ascii_lowercase().contains("cancel") {
+                return Ok(json!({ "cancelled": true }));
+            }
+            Err(Error::invalid(t!("ops.chooseFailed", error = stderr.trim())))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = request;
+            Err(Error::invalid(t!("ops.chooseUnsupported")))
+        }
     }
 
     /// The on-disk identity of `request.document` without opening any repository or hashing the

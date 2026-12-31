@@ -13,7 +13,16 @@
   var LANE_COLORS = ["#3370ff", "#2ea121", "#f0820f", "#c71585", "#008b8b", "#8a2be2"];
 
   var els = {};
-  var state = { path: "", status: null, busy: false, toastTimer: 0, modalOk: null, modalCancel: null, mergeCtx: null };
+  var state = {
+    path: "", status: null, busy: false, toastTimer: 0, modalOk: null, modalCancel: null, mergeCtx: null,
+    view: "graph",
+    capabilities: { comments: false, revisions: false, openDocument: false },
+    historyQuery: "", historyBranch: "all", selectedRevs: [],
+    workspace: { folder: "", root: "", children: {}, expanded: {}, selected: "", project: null, loading: false },
+    overview: { data: null, loading: false, checked: {} },
+    reviews: { doc: "", comments: [], revisions: [], commentsUnsupported: false, revisionsUnsupported: false, filter: "all", error: "" },
+    settings: null, pendingAction: ""
+  };
 
   // ---- helpers ------------------------------------------------------------------------------
 
@@ -237,10 +246,7 @@
   }
 
   function showEmpty(title, text) {
-    els.commitCard.classList.add("hidden");
-    els.remoteCard.classList.add("hidden");
-    els.collabCard.classList.add("hidden");
-    els.historySec.classList.add("hidden");
+    if (els.graphContent) els.graphContent.classList.add("hidden");
     els.emptyTitle.textContent = title;
     els.emptyText.textContent = text || "";
     els.empty.classList.remove("hidden");
@@ -248,6 +254,7 @@
 
   function showContent() {
     els.empty.classList.add("hidden");
+    if (els.graphContent) els.graphContent.classList.remove("hidden");
     els.commitCard.classList.remove("hidden");
     els.collabCard.classList.remove("hidden");
     els.historySec.classList.remove("hidden");
@@ -286,39 +293,94 @@
     }).join("");
   }
 
+  function filteredHistory(status) {
+    var history = (status && status.history) || [];
+    var query = String(state.historyQuery || "").trim().toLowerCase();
+    var branch = state.historyBranch || "all";
+    return history.map(function (revision, index) { return { revision: revision, index: index }; }).filter(function (item) {
+      var revision = item.revision;
+      if (branch !== "all") {
+        var refs = (revision.references || []).map(function (ref) { return String(ref).replace(/^HEAD -> /, ""); });
+        if (refs.indexOf(branch) < 0) return false;
+      }
+      if (!query) return true;
+      var haystack = [revision.subject || "", revision.message || "", revision.author || "", revision.shortId || "", revision.id || ""].join(" ").toLowerCase();
+      return haystack.indexOf(query) >= 0;
+    });
+  }
+
+  function renderCompareBar() {
+    var bar = $("compareBar");
+    if (!bar) return;
+    var chosen = state.selectedRevs || [];
+    if (!chosen.length) { bar.classList.add("hidden"); return; }
+    bar.classList.remove("hidden");
+    $("compareHint").textContent = chosen.length === 1 ? "已选 1 条提交，再选 1 条可对比" : "已选 2 条提交";
+    $("compareSelectedBtn").classList.toggle("hidden", chosen.length !== 2);
+  }
+
   function renderGraph(status) {
-    var history = status.history || [];
+    var history = (status && status.history) || [];
     var graph = status.graph || [];
     var head = status.head || null;
-    els.countLabel.textContent = history.length ? history.length + " 个版本" : "";
+    var visible = filteredHistory(status);
+    els.countLabel.textContent = history.length
+      ? (visible.length === history.length ? visible.length + " 个版本" : visible.length + " / " + history.length + " 个版本")
+      : "";
+    state.selectedRevs = (state.selectedRevs || []).filter(function (id) {
+      return history.some(function (revision) { return revision.id === id; });
+    });
+    renderCompareBar();
     if (!history.length) {
-      els.graph.innerHTML = '<div class="graph-empty">还没有提交记录。写一句说明，点「提交版本」创建第一个版本。<br>每次提交都会保存此刻的文档全文，可随时预览、导出或恢复。</div>';
+      els.graph.innerHTML = '<div class="graph-empty">还没有提交记录。写一句说明，点「提交版本」创建第一个版本。<br>每次提交都会保存此刻的文档全文，可随时预览、另存或恢复。</div>';
+      return;
+    }
+    if (!visible.length) {
+      els.graph.innerHTML = '<div class="graph-empty">没有符合筛选条件的提交。试试清空搜索词或切换到「全部分支」。</div>';
       return;
     }
     var columns = 1;
     graph.forEach(function (row) { if (row.columns > columns) columns = row.columns; });
-    els.graph.innerHTML = history.map(function (revision, index) {
+    els.graph.innerHTML = visible.map(function (item) {
+      var revision = item.revision, index = item.index;
       var row = graph[index] || { columns: 1, node: 0, node_color: 0, is_head: revision.id === head, edges: [] };
       var current = revision.id === head;
+      var selected = state.selectedRevs.indexOf(revision.id) >= 0;
       var meta = [
         refsHtml(revision),
         '<span class="short">' + esc(revision.shortId || String(revision.id || "").slice(0, 8)) + "</span>",
         "<span>" + esc(revision.author || "") + "</span>",
         "<span>" + esc(revision.dateText || "") + "</span>"
       ].join(" ");
-      return '<div class="commit-row' + (current ? " current" : "") + '" data-index="' + index + '" role="listitem" title="' + esc(revision.message || revision.subject || "") + '">' +
+      return '<div class="commit-row' + (current ? " current" : "") + (selected ? " selected" : "") + '" data-index="' + index + '" data-rev="' + esc(revision.id || "") + '" role="listitem" title="' + esc(revision.message || revision.subject || "") + '">' +
         '<div class="lanes">' + lanesSvg(row, columns) + "</div>" +
         '<div class="commit-main">' +
           '<div class="subject">' + esc(revision.subject || "(无说明)") + "</div>" +
           '<div class="meta">' + meta + "</div>" +
           '<div class="row-actions">' +
             '<button type="button" data-act="preview" data-index="' + index + '">预览</button>' +
-            '<button type="button" data-act="export" data-index="' + index + '">导出</button>' +
+            '<button type="button" data-act="diff" data-index="' + index + '">对比</button>' +
+            '<button type="button" data-act="export" data-index="' + index + '">另存</button>' +
             '<button type="button" data-act="restore" data-index="' + index + '">恢复</button>' +
           "</div>" +
         "</div>" +
       "</div>";
     }).join("");
+  }
+
+  function updateHistoryFilter(status) {
+    var select = $("historyFilter");
+    if (!select) return;
+    var branches = [];
+    ((status && status.branches) || []).forEach(function (name) {
+      name = String(name).replace(/^refs\/heads\//, "");
+      if (String(name).indexOf("refs/remotes/") !== 0 && branches.indexOf(name) < 0) branches.push(name);
+    });
+    if (branches.indexOf(state.historyBranch) < 0) state.historyBranch = "all";
+    select.innerHTML = '<option value="all">全部分支</option>' + branches.map(function (name) {
+      return '<option value="' + esc(name) + '">' + esc(name) + "</option>";
+    }).join("");
+    select.value = state.historyBranch;
   }
 
   function renderStatus(status) {
@@ -345,9 +407,16 @@
       els.reminder.classList.add("hidden");
     }
 
+    updateHistoryFilter(status);
     renderGraph(status);
     renderRemote(status);
     showContent();
+    if (state.reviews.doc !== (status.document || state.path)) {
+      state.reviews = { doc: status.document || state.path, comments: [], revisions: [], commentsUnsupported: false, revisionsUnsupported: false, filter: "all", error: "" };
+    }
+    refreshReview(true);
+    if (state.view === "overview") refreshOverview();
+    else if (state.view === "project" && !state.workspace.folder) initProjectView();
   }
 
   // Remote origin line + buttons: unlinked shows「关联仓库…」, linked shows 获取 / 拉取 / 推送.
@@ -400,7 +469,9 @@
         showEmpty("这是 WordGit 的预览／比较稿", "临时会话稿没有独立的历史。请回到原文档继续操作。");
         return;
       }
+      rememberRecent(path);
       renderStatus(status);
+      flushPendingAction();
     } catch (error) {
       if (state.path !== path) return;
       var hadStatus = !!state.status;
@@ -1208,6 +1279,1491 @@
     });
   }
 
+  // ================= 多视图与功能区 =================
+
+  function parseQuery() {
+    var params = {};
+    var search = String(window.location.search || "");
+    if (search.charAt(0) === "?") search = search.slice(1);
+    if (!search) return params;
+    search.split("&").forEach(function (pair) {
+      if (!pair) return;
+      var index = pair.indexOf("=");
+      var key = index < 0 ? pair : pair.slice(0, index);
+      var value = index < 0 ? "" : pair.slice(index + 1);
+      try {
+        params[decodeURIComponent(key.replace(/\+/g, " "))] = decodeURIComponent(value.replace(/\+/g, " "));
+      } catch (e) { /* ignore malformed query */ }
+    });
+    return params;
+  }
+
+  function detectCapabilities() {
+    var req = window.Office && Office.context && Office.context.requirements;
+    function has(version) {
+      try { return !!(req && typeof req.isSetSupported === "function" && req.isSetSupported("WordApi", version)); } catch (e) { return false; }
+    }
+    state.capabilities = {
+      comments: has("1.4"),
+      revisions: has("1.6"),
+      openDocument: has("1.6")
+    };
+  }
+
+  function setView(view, options) {
+    options = options || {};
+    var allowed = ["graph", "project", "overview", "review", "settings"];
+    if (allowed.indexOf(view) < 0) view = "graph";
+    state.view = view;
+    var buttons = document.querySelectorAll(".nav-btn");
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].classList.toggle("active", buttons[i].getAttribute("data-view") === view);
+    }
+    var views = { graph: "viewGraph", project: "viewProject", overview: "viewOverview", review: "viewReview", settings: "viewSettings" };
+    Object.keys(views).forEach(function (name) {
+      var el = $(views[name]);
+      if (el) el.classList.toggle("hidden", name !== view);
+    });
+    if (view === "project") initProjectView();
+    if (view === "overview") refreshOverview();
+    if (view === "review") refreshReview(false);
+    if (view === "settings") loadSettings();
+  }
+
+  function flushPendingAction() {
+    var action = state.pendingAction;
+    if (!action) return;
+    state.pendingAction = "";
+    runRibbonAction(action);
+  }
+
+  function runRibbonAction(action) {
+    if (action === "import-review") {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档，再导入返稿"); return; }
+      openImportDialog();
+    } else if (action === "merge-branch") {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档"); return; }
+      openMergeBranchDialog();
+    } else if (action === "compare") {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档"); return; }
+      openDiffSummary(null);
+    } else if (action === "fetch") {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档"); return; }
+      fetchRemote();
+    } else if (action === "pull") {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档"); return; }
+      pullRemote();
+    } else if (action === "push") {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档"); return; }
+      pushRemote();
+    } else if (action === "link-remote") {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档"); return; }
+      openLinkRemoteDialog();
+    } else if (action === "new-branch") {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档"); return; }
+      openBranchDialog();
+      setTimeout(function () { var input = $("newBranchName"); if (input) input.focus(); }, 30);
+    } else if (action === "delete-branch" || action === "branch-dialog") {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档"); return; }
+      openBranchDialog();
+    } else if (action === "focus-history") {
+      setView("graph");
+      var section = $("historySec");
+      if (section && typeof section.scrollIntoView === "function") {
+        try { section.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { section.scrollIntoView(); }
+      }
+      toast("请在提交历史里选择版本，再点「预览」「另存」或「恢复」");
+    } else if (action === "clone") {
+      setView("project");
+      openCloneDialog();
+    } else if (action === "clean-cache") {
+      setView("settings");
+      cleanCache();
+    }
+  }
+
+  function installRibbonWatcher() {
+    var last = "";
+    function read() {
+      try { return localStorage.getItem("wordgit.ribbonRequest") || ""; } catch (e) { return ""; }
+    }
+    last = read();
+    if (typeof setInterval !== "function") return;
+    setInterval(function () {
+      var raw = read();
+      if (!raw || raw === last) return;
+      last = raw;
+      var request = null;
+      try { request = JSON.parse(raw); } catch (e) { return; }
+      if (!request) return;
+      if (request.at && Date.now() - Number(request.at) > 15000) return;
+      if (request.view) setView(request.view);
+      if (request.action) runRibbonAction(request.action);
+    }, 700);
+  }
+
+  // ---- 最近打开 ----------------------------------------------------------------------------
+
+  var RECENT_KEY = "wordgit.recentDocs.v1";
+
+  function readRecent() {
+    try {
+      var raw = localStorage.getItem(RECENT_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter(function (item) { return item && typeof item.path === "string" && item.path; }) : [];
+    } catch (e) { return []; }
+  }
+
+  function writeRecent(list) {
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 15))); } catch (e) { /* ignore */ }
+  }
+
+  function rememberRecent(path) {
+    if (!path || !isWordDocumentPath(path)) return;
+    var list = readRecent().filter(function (item) { return item.path !== path; });
+    list.unshift({ path: path, name: baseName(path), at: Date.now() });
+    writeRecent(list);
+    renderRecentDocs();
+  }
+
+  function renderRecentDocs() {
+    var box = $("recentDocs");
+    if (!box) return;
+    var list = readRecent();
+    var count = $("recentCount");
+    if (count) count.textContent = list.length ? list.length + " 份" : "";
+    if (!list.length) {
+      box.innerHTML = '<div class="ws-empty" style="padding:10px">还没有最近打开记录。</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (item) {
+      return '<div class="ws-recent-row" data-recent-open="' + esc(item.path) + '" title="' + esc(item.path) + '">' +
+        '<span class="ws-icon">📄</span>' +
+        '<span class="ws-name">' + esc(item.name || baseName(item.path)) + "</span>" +
+        '<span class="ws-path">' + esc(dirName(item.path)) + "</span>" +
+        '<button type="button" class="ws-open" data-recent-reveal="' + esc(item.path) + '">显示</button>' +
+      "</div>";
+    }).join("");
+  }
+
+  function dirName(path) {
+    var index = String(path).lastIndexOf("/");
+    return index > 0 ? String(path).slice(0, index) : "/";
+  }
+
+  function joinPath(dir, name) {
+    if (!dir) return name;
+    return String(dir).replace(/\/+$/, "") + "/" + String(name).replace(/^\/+/, "");
+  }
+
+  function projectAbsolutePath(root, path) {
+    if (!path) return "";
+    if (String(path).charAt(0) === "/") return String(path);
+    return joinPath(root, path);
+  }
+
+  // ---- 在 Word 打开文档 ----------------------------------------------------------------------
+
+  async function openWordDoc(path) {
+    if (!path || state.busy) return;
+    setBusy(true);
+    clearBanner();
+    try {
+      if (!isWordDocumentPath(path)) {
+        await api("workspace/open", { path: path });
+        setBusy(false);
+        toast("已交给系统默认应用打开");
+        return;
+      }
+      if (!(window.Word && typeof Word.run === "function") || !state.capabilities.openDocument) {
+        throw new Error("当前 Word 版本不支持从加载项直接打开文档（需要 WordApi 1.6）。请手动打开：" + path);
+      }
+      await Word.run(async function (context) {
+        context.application.openDocument(path);
+        await context.sync();
+      });
+      rememberRecent(path);
+      setBusy(false);
+      toast("已请求 Word 打开：" + baseName(path));
+      setTimeout(function () { refresh({ quiet: true }); }, 900);
+    } catch (error) {
+      setBusy(false);
+      showError(error);
+    }
+  }
+
+  // ---- 项目侧栏 ----------------------------------------------------------------------------
+
+  function initProjectView() {
+    var input = $("projectFolderInput");
+    if (!input) return;
+    if (state.workspace.folder) input.value = state.workspace.folder;
+    if (!input.value) {
+      var saved = "";
+      try { saved = localStorage.getItem("wordgit.lastFolder") || ""; } catch (e) { /* ignore */ }
+      if (!saved && state.path) saved = dirName(state.path);
+      if (saved) input.value = saved;
+    }
+    if (!state.workspace.folder && input.value.trim()) {
+      loadWorkspace(input.value.trim());
+    } else {
+      renderProject();
+    }
+  }
+
+  async function loadWorkspace(folder) {
+    folder = String(folder || "").trim();
+    if (!folder) { toast("请先选择或输入文件夹路径"); return; }
+    var ws = state.workspace;
+    ws.folder = folder;
+    ws.children = {};
+    ws.expanded = {};
+    ws.selected = "";
+    ws.project = null;
+    ws.loading = true;
+    try { localStorage.setItem("wordgit.lastFolder", folder); } catch (e) { /* ignore */ }
+    renderProject();
+    try {
+      var result = await api("workspace/list", { folder: folder });
+      if (ws.folder !== folder) return;
+      ws.children[folder] = { entries: result.entries || [], total: result.total || 0, truncated: !!result.truncated };
+      ws.project = result.project || null;
+      ws.expanded[folder] = true;
+      ws.loading = false;
+      renderProject();
+    } catch (error) {
+      if (ws.folder !== folder) return;
+      ws.loading = false;
+      renderProject();
+      showError(error);
+    }
+  }
+
+  async function reloadWorkspace() {
+    var ws = state.workspace;
+    if (!ws.folder) return;
+    var root = ws.folder;
+    var expanded = Object.keys(ws.expanded || {});
+    ws.children = {};
+    ws.expanded = {};
+    try {
+      var result = await api("workspace/list", { folder: root });
+      ws.children[root] = { entries: result.entries || [], total: result.total || 0, truncated: !!result.truncated };
+      ws.project = result.project || null;
+      ws.expanded[root] = true;
+      expanded.sort(function (a, b) { return a.length - b.length; });
+      for (var i = 0; i < expanded.length; i++) {
+        var dir = expanded[i];
+        if (dir === root) continue;
+        try {
+          var sub = await api("workspace/list", { folder: dir });
+          ws.children[dir] = { entries: sub.entries || [], total: sub.total || 0, truncated: !!sub.truncated };
+          ws.expanded[dir] = true;
+        } catch (e) { /* 文件夹可能已被移动/删除 */ }
+      }
+    } catch (error) {
+      showError(error);
+    }
+    renderProject();
+  }
+
+  async function toggleWorkspaceFolder(path) {
+    var ws = state.workspace;
+    if (ws.expanded[path]) {
+      delete ws.expanded[path];
+      renderProject();
+      return;
+    }
+    ws.expanded[path] = true;
+    if (!ws.children[path]) {
+      ws.children[path] = { loading: true, entries: [] };
+      renderProject();
+      try {
+        var result = await api("workspace/list", { folder: path });
+        ws.children[path] = { entries: result.entries || [], total: result.total || 0, truncated: !!result.truncated };
+      } catch (error) {
+        delete ws.expanded[path];
+        ws.children[path] = { error: true, entries: [] };
+        toast("读取文件夹失败：" + errorText(error));
+      }
+    }
+    renderProject();
+  }
+
+  function workspaceSelectedEntry() {
+    var ws = state.workspace;
+    if (!ws.selected) return null;
+    var keys = Object.keys(ws.children || {});
+    for (var i = 0; i < keys.length; i++) {
+      var entries = (ws.children[keys[i]] && ws.children[keys[i]].entries) || [];
+      for (var j = 0; j < entries.length; j++) {
+        if (entries[j].path === ws.selected) return entries[j];
+      }
+    }
+    return { path: ws.selected, name: baseName(ws.selected), directory: false };
+  }
+
+  function targetFolderForCreate() {
+    var entry = workspaceSelectedEntry();
+    if (entry && entry.directory) return entry.path;
+    if (entry) return dirName(entry.path);
+    return state.workspace.folder;
+  }
+
+  function entryBadges(entry) {
+    var html = "";
+    if (state.path && entry.path === state.path) html += '<span class="ws-badge current">当前</span>';
+    var git = String(entry.gitState || "");
+    if (git && git !== "clean") {
+      var label = git === "changed" ? "已修改" : git === "untracked" ? "新文件" : git === "noCommit" ? "未提交" : git === "missing" ? "缺失" : git;
+      var cls = (git === "missing" || git === "clean") ? "muted" : "dirty";
+      html += '<span class="ws-badge ' + cls + '">' + esc(label) + "</span>";
+    }
+    if (entry.ahead) html += '<span class="ws-badge ahead">↑' + esc(entry.ahead) + "</span>";
+    if (entry.behind) html += '<span class="ws-badge behind">↓' + esc(entry.behind) + "</span>";
+    return html;
+  }
+
+  function renderWorkspaceEntries(folder, depth) {
+    var data = state.workspace.children[folder];
+    if (!data) return "";
+    if (data.loading) return '<div class="ws-empty" style="padding-left:' + (12 + depth * 14) + 'px">正在读取…</div>';
+    if (data.error) return '<div class="ws-empty" style="padding-left:' + (12 + depth * 14) + 'px">读取失败</div>';
+    var entries = data.entries || [];
+    if (!entries.length) return '<div class="ws-empty" style="padding-left:' + (12 + depth * 14) + 'px">空文件夹</div>';
+    var html = entries.map(function (entry) {
+      var isDir = !!entry.directory;
+      var expanded = isDir && !!state.workspace.expanded[entry.path];
+      var selected = state.workspace.selected === entry.path;
+      var docx = !isDir && isWordDocumentPath(entry.path);
+      var caret = isDir ? (expanded ? "▾" : "▸") : "";
+      var icon = isDir ? (expanded ? "📂" : "📁") : (docx ? "📄" : "📎");
+      var row = '<div class="ws-item' + (selected ? " selected" : "") + (entry.path === state.path ? " current" : "") + '" data-path="' + esc(entry.path) + '" data-dir="' + (isDir ? "1" : "0") + '" style="padding-left:' + (6 + depth * 14) + 'px" role="treeitem">' +
+        '<span class="ws-caret">' + caret + "</span>" +
+        '<span class="ws-icon">' + icon + "</span>" +
+        '<span class="ws-name" title="' + esc(entry.path) + '">' + esc(entry.name) + "</span>" +
+        (isDir ? "" : entryBadges(entry)) +
+        (docx ? '<button type="button" class="ws-open" data-ws-open="' + esc(entry.path) + '">打开</button>' : "") +
+      "</div>";
+      if (isDir && expanded) row += renderWorkspaceEntries(entry.path, depth + 1);
+      return row;
+    }).join("");
+    if (data.truncated) html += '<div class="ws-empty">文件夹内容较多，仅显示前一部分。</div>';
+    return html;
+  }
+
+  function renderProject() {
+    var ws = state.workspace;
+    var tree = $("workspaceTree");
+    if (!tree) return;
+    var info = $("projectInfo");
+    var rootData = ws.folder ? ws.children[ws.folder] : null;
+    $("workspaceCount").textContent = ws.folder ? ((rootData && rootData.entries ? rootData.entries.length : 0) + " 项") : "";
+    $("projectMakeBtn").classList.toggle("hidden", !!ws.project || !ws.folder);
+    $("projectRevealBtn").classList.toggle("hidden", !ws.folder);
+    var linked = !!(ws.project && ws.project.url);
+    info.classList.toggle("linked", linked);
+    if (!ws.folder) {
+      info.textContent = "选择或输入一个文件夹路径来浏览文档";
+    } else if (ws.project) {
+      var view = ws.project.view || {};
+      var label = view.label || view.title || view.subtitle || "";
+      info.textContent = "项目已关联" + (label ? " · " + label : "") + (ws.project.url ? "\n远程：" + ws.project.url : "") + (ws.project.missingCount ? "\n缺失文档：" + ws.project.missingCount : "");
+      info.style.whiteSpace = "pre-wrap";
+    } else {
+      info.style.whiteSpace = "normal";
+      info.textContent = "当前文件夹尚未设为 WordGit 项目。点「设为项目」可统一管理文件夹里的多份文档、分支和远程仓库。";
+    }
+    if (!ws.folder) {
+      tree.innerHTML = '<div class="ws-empty">还没有选择文件夹。点上方「选择…」或在输入框里填写路径后点「打开」。</div>';
+    } else if (ws.loading) {
+      tree.innerHTML = '<div class="ws-empty">正在读取文件夹…</div>';
+    } else {
+      tree.innerHTML = renderWorkspaceEntries(ws.folder, 0);
+    }
+    var selected = workspaceSelectedEntry();
+    $("wsRenameBtn").disabled = !selected;
+    $("wsDuplicateBtn").disabled = !selected || !!selected.directory;
+    $("wsTrashBtn").disabled = !selected;
+    renderRecentDocs();
+  }
+
+  function openTextInputModal(options) {
+    openModal({
+      title: options.title,
+      bodyHtml: options.bodyHtml,
+      okLabel: options.okLabel || "确定",
+      onOpen: function () {
+        var input = $("modalTextInput");
+        if (input) { input.focus(); if (input.select) input.select(); }
+      },
+      onOk: options.onOk
+    });
+  }
+
+  function chooseFolderDialog() {
+    return openModal({
+      title: "选择文件夹",
+      bodyHtml: '<div>请输入或粘贴文件夹的绝对路径：</div><input id="modalTextInput" class="modal-input" type="text" placeholder="/Users/你/Documents/论文项目" spellcheck="false" autocomplete="off">',
+      okLabel: "打开",
+      onOpen: function () { var input = $("modalTextInput"); if (input) input.focus(); },
+      onOk: function () {
+        var value = ($("modalTextInput").value || "").trim();
+        if (!value) { showModalError("请输入文件夹路径"); return; }
+        closeModal();
+        var input = $("projectFolderInput");
+        if (input) input.value = value;
+        loadWorkspace(value);
+      }
+    });
+  }
+
+  async function pickFolderPath() {
+    try {
+      var result = await api("workspace/choose", { kind: "folder" });
+      if (result && result.cancelled) return null;
+      if (result && result.path) return result.path;
+    } catch (error) {
+      toast("无法打开系统选择窗口：" + errorText(error));
+    }
+    return null;
+  }
+
+  async function chooseProjectFolder() {
+    if (state.busy) return;
+    var chosen = await pickFolderPath();
+    if (!chosen) return;
+    var input = $("projectFolderInput");
+    if (input) input.value = chosen;
+    loadWorkspace(chosen);
+  }
+
+  function openFolderFromInput() {
+    var input = $("projectFolderInput");
+    var value = input ? input.value.trim() : "";
+    if (!value) { chooseFolderDialog(); return; }
+    loadWorkspace(value);
+  }
+
+  function askNewDocument() {
+    var folder = targetFolderForCreate();
+    if (!folder) { toast("请先选择项目文件夹"); return; }
+    openTextInputModal({
+      title: "新建文档",
+      bodyHtml: '<div>在 <b>' + esc(baseName(folder)) + "</b> 下新建 Word 文档：</div>" +
+        '<input id="modalTextInput" class="modal-input" type="text" placeholder="例如：第三章初稿.docx" spellcheck="false" autocomplete="off">',
+      okLabel: "创建",
+      onOk: async function () {
+        var name = ($("modalTextInput").value || "").trim();
+        if (!name) { showModalError("请输入文件名"); return; }
+        if (!/\.docx$/i.test(name)) name += ".docx";
+        closeModal();
+        setBusy(true);
+        try {
+          var result = await api("workspace/create-doc", { folder: folder, name: name });
+          toast("已创建：" + baseName(result.path || name));
+          setBusy(false);
+          await reloadWorkspace();
+        } catch (error) { setBusy(false); showError(error); }
+      }
+    });
+  }
+
+  function askNewFolder() {
+    var folder = targetFolderForCreate();
+    if (!folder) { toast("请先选择项目文件夹"); return; }
+    openTextInputModal({
+      title: "新建文件夹",
+      bodyHtml: '<div>在 <b>' + esc(baseName(folder)) + "</b> 下新建子文件夹：</div>" +
+        '<input id="modalTextInput" class="modal-input" type="text" placeholder="例如：初稿存档" spellcheck="false" autocomplete="off">',
+      okLabel: "创建",
+      onOk: async function () {
+        var name = ($("modalTextInput").value || "").trim();
+        if (!name) { showModalError("请输入文件夹名称"); return; }
+        closeModal();
+        setBusy(true);
+        try {
+          var result = await api("workspace/create-folder", { folder: folder, name: name });
+          toast("已创建文件夹：" + baseName(result.path || name));
+          setBusy(false);
+          await reloadWorkspace();
+        } catch (error) { setBusy(false); showError(error); }
+      }
+    });
+  }
+
+  function askRenameSelected() {
+    var entry = workspaceSelectedEntry();
+    if (!entry) return;
+    openTextInputModal({
+      title: "重命名",
+      bodyHtml: '<div>重命名 <b>' + esc(entry.name) + "</b>：</div>" +
+        '<input id="modalTextInput" class="modal-input" type="text" value="' + esc(entry.name) + '" spellcheck="false" autocomplete="off">',
+      okLabel: "重命名",
+      onOk: async function () {
+        var name = ($("modalTextInput").value || "").trim();
+        if (!name) { showModalError("请输入新名称"); return; }
+        if (name === entry.name) { closeModal(); return; }
+        if (!entry.directory && isWordDocumentPath(entry.path) && !/\.docx$/i.test(name)) name += ".docx";
+        closeModal();
+        setBusy(true);
+        try {
+          await api("workspace/rename", { path: entry.path, newName: name });
+          state.workspace.selected = "";
+          toast("已重命名");
+          setBusy(false);
+          await reloadWorkspace();
+        } catch (error) { setBusy(false); showError(error); }
+      }
+    });
+  }
+
+  async function duplicateSelected() {
+    var entry = workspaceSelectedEntry();
+    if (!entry || entry.directory || state.busy) return;
+    setBusy(true);
+    try {
+      await api("workspace/duplicate", { path: entry.path });
+      toast("已创建副本");
+      setBusy(false);
+      await reloadWorkspace();
+    } catch (error) { setBusy(false); showError(error); }
+  }
+
+  function askTrashSelected() {
+    var entry = workspaceSelectedEntry();
+    if (!entry) return;
+    openModal({
+      title: "移到废纸篓",
+      bodyHtml: '<div>将把 <b>' + esc(entry.name) + "</b> 移到系统废纸篓，之后可从废纸篓恢复。</div>" +
+        '<div class="modal-note">只移动这个文件/文件夹，不会删除它的 WordGit 历史记录。</div>',
+      okLabel: "移到废纸篓",
+      okClass: "danger",
+      onOk: async function () {
+        closeModal();
+        setBusy(true);
+        try {
+          await api("workspace/trash", { path: entry.path });
+          state.workspace.selected = "";
+          toast("已移到废纸篓");
+          setBusy(false);
+          await reloadWorkspace();
+        } catch (error) { setBusy(false); showError(error); }
+      }
+    });
+  }
+
+  function askMakeProject() {
+    var folder = state.workspace.folder;
+    if (!folder) return;
+    openModal({
+      title: "设为 WordGit 项目",
+      bodyHtml: '<div>把 <b>' + esc(baseName(folder)) + "</b> 设为一个 WordGit 项目？</div>" +
+        '<div class="modal-note">项目内的所有 .docx 文档会共享分支、远程仓库和统一提交记录；现有单文档历史不会丢失。</div>',
+      okLabel: "设为项目",
+      onOk: async function () {
+        closeModal();
+        setBusy(true);
+        try {
+          var result = await api("project/create", { folder: folder });
+          toast((result && result.message) || "已设为项目");
+          setBusy(false);
+          await reloadWorkspace();
+          if (state.path) refresh({ quiet: true });
+        } catch (error) { setBusy(false); showError(error); }
+      }
+    });
+  }
+
+  function openCloneDialog() {
+    openModal({
+      title: "克隆仓库",
+      bodyHtml: '<div>从远程 Git 仓库克隆一个 WordGit 项目文件夹：</div>' +
+        '<label class="field-label" style="margin-top:8px">仓库地址</label>' +
+        '<input id="cloneUrlInput" class="modal-input" type="text" placeholder="https://github.com/你/论文项目.git" spellcheck="false" autocomplete="off">' +
+        '<label class="field-label" style="margin-top:8px">克隆到文件夹</label>' +
+        '<div class="folder-row">' +
+          '<input id="cloneTargetInput" class="modal-input" type="text" placeholder="/Users/你/Documents/论文副本" spellcheck="false" autocomplete="off">' +
+          '<button type="button" class="mini" id="clonePickBtn">选择…</button>' +
+        "</div>" +
+        '<div class="br-note">目标文件夹需不存在或为空；克隆完成后会切换到该文件夹。</div>',
+      okLabel: "克隆",
+      onOpen: function () {
+        var pick = $("clonePickBtn");
+        if (pick) {
+          pick.addEventListener("click", async function () {
+            var chosen = await pickFolderPath();
+            if (chosen) { var target = $("cloneTargetInput"); if (target) target.value = chosen; }
+          });
+        }
+      },
+      onOk: async function () {
+        var url = ($("cloneUrlInput").value || "").trim();
+        var target = ($("cloneTargetInput").value || "").trim();
+        if (!url) { showModalError("请输入远程仓库地址"); return; }
+        if (!target) { showModalError("请选择或输入克隆目标文件夹"); return; }
+        closeModal();
+        setBusy(true);
+        setBanner("info", "正在克隆仓库…");
+        try {
+          var result = await api("project/clone", { url: url, folder: target, branch: "" });
+          clearBanner();
+          toast((result && result.message) || "克隆完成");
+          setBusy(false);
+          var folder = (result && result.project && result.project.root) || target;
+          var input = $("projectFolderInput");
+          if (input) input.value = folder;
+          await loadWorkspace(folder);
+        } catch (error) { clearBanner(); setBusy(false); showError(error); }
+      }
+    });
+  }
+
+  // ---- 项目概览 ----------------------------------------------------------------------------
+
+  async function refreshOverview() {
+    var root = $("overviewBody");
+    if (!root) return;
+    if (!state.path) {
+      root.innerHTML = '<section class="card"><div class="ws-empty">还没有打开文档。请先打开并保存一份 .docx 文档，再查看项目概览。</div></section>' +
+        '<section class="card"><div class="overview-title">想从远程开始？</div><div class="overview-sub">可以克隆一个 WordGit 项目仓库到本地，再打开其中的文档。</div><div class="overview-actions"><button class="mini accent" id="overviewCloneBtn" type="button">克隆仓库…</button></div></section>';
+      var cloneBtn = $("overviewCloneBtn");
+      if (cloneBtn) cloneBtn.addEventListener("click", openCloneDialog);
+      return;
+    }
+    root.innerHTML = '<section class="card"><div class="ws-empty">正在读取项目信息…</div></section>';
+    try {
+      var status = state.status || await api("status", { document: state.path });
+      state.status = status;
+      if (!status.project) {
+        root.innerHTML = '<section class="card"><div class="overview-title">' + esc(baseName(state.path)) + '</div><div class="overview-sub">这份文档当前按单文档管理，还没有加入项目。</div>' +
+          '<div class="overview-actions"><button class="mini accent" id="overviewMakeProjectBtn" type="button">把当前文件夹设为项目</button><button class="mini" id="overviewOpenProjectBtn" type="button">前往项目侧栏</button></div>' +
+          '<div class="br-note">项目模式会让同一文件夹里的多份文档共享分支与远程仓库，并支持批量提交。</div></section>';
+        var makeBtn = $("overviewMakeProjectBtn");
+        if (makeBtn) makeBtn.addEventListener("click", async function () {
+          var folder = dirName(state.path);
+          setBusy(true);
+          try {
+            var res = await api("project/create", { folder: folder });
+            toast((res && res.message) || "已设为项目");
+            setBusy(false);
+            await refresh({ quiet: true });
+            refreshOverview();
+          } catch (e) { setBusy(false); showError(e); }
+        });
+        var openBtn = $("overviewOpenProjectBtn");
+        if (openBtn) openBtn.addEventListener("click", function () {
+          var input = $("projectFolderInput");
+          if (input) input.value = dirName(state.path);
+          setView("project");
+        });
+        return;
+      }
+      var result = await api("project/status", { document: state.path });
+      state.overview.data = result.project || null;
+      state.overview.checked = {};
+      ((state.overview.data && state.overview.data.untracked) || []).forEach(function (path) {
+        state.overview.checked[path] = true;
+      });
+      renderOverview();
+    } catch (error) {
+      root.innerHTML = '<section class="card"><div class="ws-empty">读取项目信息失败：' + esc(errorText(error)) + "</div></section>";
+    }
+  }
+
+  function overviewStateLabel(stateName) {
+    return { clean: "已提交", changed: "已修改", noCommit: "未提交", missing: "缺失" }[stateName] || stateName || "";
+  }
+
+  function renderOverview() {
+    var root = $("overviewBody");
+    var data = state.overview.data;
+    if (!root || !data) return;
+    var view = data.view || {};
+    var files = (data.files || []).slice();
+    (data.untracked || []).forEach(function (path) {
+      var exists = files.some(function (file) { return file.path === path; });
+      if (!exists) files.push({ path: path, exists: true, workingState: "noCommit", branch: "", remote: {} });
+    });
+    var incoming = data.incoming || [];
+    var remoteLinked = false;
+    files.forEach(function (file) { if (file.remote && file.remote.linked) remoteLinked = true; });
+    var title = view.title || baseName(data.root || "") || "项目概览";
+    var subtitle = view.subtitle || data.root || "";
+    var html = "";
+    html += '<section class="card">' +
+      '<div class="overview-title">' + esc(title) + "</div>" +
+      '<div class="overview-sub">' + esc(subtitle) + "</div>" +
+      (view.glance ? '<div class="diff-glance">' + esc(view.glance) + "</div>" : "") +
+      '<div class="overview-actions">' +
+        '<button class="mini accent" id="overviewRefreshBtn" type="button">刷新</button>' +
+        '<button class="mini" id="overviewLinkBtn" type="button">' + (remoteLinked ? "更换远程…" : "关联仓库…") + "</button>" +
+        '<button class="mini" id="overviewFetchBtn" type="button">获取全部</button>' +
+        '<button class="mini accent" id="overviewPushBtn" type="button">推送全部</button>' +
+        '<button class="mini" id="overviewCommitBtn" type="button">批量提交…</button>' +
+      "</div>" +
+      '<div class="br-note">' + esc(view.text || "勾选需要提交的已修改文档，可一次性生成项目提交；获取/推送作用于整个项目仓库。") + "</div>" +
+    "</section>";
+
+    if (incoming.length) {
+      html += '<section class="card"><div class="incoming-box">' +
+        '<div class="incoming-title">有待接收的新稿件（' + incoming.length + '）</div>' +
+        incoming.map(function (item) {
+          var iv = item.view || {};
+          return '<div class="incoming-item">' + esc(iv.label || (item.path + (item.blocked ? "（被本地修改阻止）" : ""))) + "</div>";
+        }).join("") +
+        '<div class="overview-actions" style="margin-top:8px"><button class="mini accent" id="overviewReceiveBtn" type="button">接收全部新稿件</button></div>' +
+      "</div></section>";
+    }
+
+    html += '<section class="card"><div class="section-head"><span>项目文档</span><span class="muted">' + files.length + " 份</span></div>";
+    if (!files.length) {
+      html += '<div class="ws-empty">项目里还没有 Word 文档。</div>';
+    } else {
+      html += '<div class="pf-list">' + files.map(function (file) {
+        var rel = file.path || "";
+        var working = file.workingState || "";
+        var canCommit = working === "changed" || working === "noCommit";
+        var remote = file.remote || {};
+        var meta = "";
+        if (file.branch) meta += "<span>分支 " + esc(file.branch) + "</span>";
+        if (working) meta += '<span class="ws-badge ' + (working === "clean" ? "muted" : "dirty") + '">' + esc(overviewStateLabel(working)) + "</span>";
+        if (remote.ahead) meta += '<span class="ws-badge ahead">↑' + esc(remote.ahead) + "</span>";
+        if (remote.behind) meta += '<span class="ws-badge behind">↓' + esc(remote.behind) + "</span>";
+        if (file.exists === false) meta += '<span class="ws-badge muted">文件不存在</span>';
+        return '<div class="pf-row">' +
+          '<input type="checkbox" data-pf-check="' + esc(rel) + '"' + (canCommit ? "" : " disabled") + (state.overview.checked[rel] ? " checked" : "") + ' aria-label="选择 ' + esc(rel) + '">' +
+          '<div class="pf-main"><div class="pf-path" title="' + esc(rel) + '">' + esc(rel) + "</div>" +
+          '<div class="pf-meta">' + meta + "</div></div>" +
+          (file.exists === false ? "" : '<button type="button" class="pf-open" data-pf-open="' + esc(projectAbsolutePath(data.root, file.path)) + '">打开</button>') +
+        "</div>";
+      }).join("") + "</div>";
+    }
+    html += '<div class="overview-actions" id="overviewRemoteNote" style="margin-top:8px">' +
+      (remoteLinked ? '<span class="muted" style="font-size:11.5px">项目已关联远程仓库</span>' : '<span class="muted" style="font-size:11.5px">项目尚未关联远程仓库</span>') +
+      '<button class="mini plain" id="overviewRevealBtn" type="button">在 Finder 中显示</button>' +
+    "</div></section>";
+    root.innerHTML = html;
+    bindOverviewEvents();
+  }
+
+  function bindOverviewEvents() {
+    var root = $("overviewBody");
+    if (!root) return;
+    var refreshBtn = $("overviewRefreshBtn");
+    if (refreshBtn) refreshBtn.addEventListener("click", function () { refresh({ quiet: true }); });
+    var revealBtn = $("overviewRevealBtn");
+    if (revealBtn) revealBtn.addEventListener("click", function () { if (state.overview.data) reveal(state.overview.data.root); });
+    var linkBtn = $("overviewLinkBtn");
+    if (linkBtn) linkBtn.addEventListener("click", function () { openLinkRemoteDialog(); });
+    var fetchBtn = $("overviewFetchBtn");
+    if (fetchBtn) fetchBtn.addEventListener("click", function () { runProjectAction("project/fetch", "正在获取项目远程更新…"); });
+    var pushBtn = $("overviewPushBtn");
+    if (pushBtn) pushBtn.addEventListener("click", function () { runProjectAction("project/push", "正在推送项目…"); });
+    var receiveBtn = $("overviewReceiveBtn");
+    if (receiveBtn) receiveBtn.addEventListener("click", function () { runProjectAction("project/receive", "正在接收新稿件…"); });
+    var commitBtn = $("overviewCommitBtn");
+    if (commitBtn) commitBtn.addEventListener("click", openBatchCommitDialog);
+    root.onchange = function (event) {
+      var box = event.target && event.target.closest ? event.target.closest("[data-pf-check]") : null;
+      if (!box) return;
+      var path = box.getAttribute("data-pf-check");
+      if (box.checked) state.overview.checked[path] = true; else delete state.overview.checked[path];
+    };
+    root.onclick = function (event) {
+      var open = event.target && event.target.closest ? event.target.closest("[data-pf-open]") : null;
+      if (!open) return;
+      openWordDoc(open.getAttribute("data-pf-open"));
+    };
+  }
+
+  async function runProjectAction(endpoint, progressLabel) {
+    if (!state.path || state.busy) return;
+    setBusy(true);
+    setBanner("info", progressLabel);
+    try {
+      var result = await api(endpoint, { document: state.path });
+      clearBanner();
+      toast((result && result.message) || "操作完成");
+      setBusy(false);
+      await refresh({ quiet: true });
+      await refreshOverview();
+    } catch (error) { clearBanner(); setBusy(false); showError(error); }
+  }
+
+  function openBatchCommitDialog() {
+    var data = state.overview.data;
+    if (!data) return;
+    var checked = Object.keys(state.overview.checked || {}).filter(function (p) { return state.overview.checked[p]; });
+    if (!checked.length) { toast("请先勾选要提交的已修改文档"); return; }
+    openModal({
+      title: "批量提交",
+      bodyHtml: '<div>将把以下 ' + checked.length + " 份文档的当前内容提交为一个项目版本：</div>" +
+        '<ul class="modal-list">' + checked.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>" +
+        '<label class="field-label">提交说明</label>' +
+        '<input id="modalTextInput" class="modal-input" type="text" placeholder="例如：完成第三章并统一参考文献" spellcheck="false" autocomplete="off">',
+      okLabel: "提交",
+      onOpen: function () { var input = $("modalTextInput"); if (input) input.focus(); },
+      onOk: async function () {
+        var message = ($("modalTextInput").value || "").trim();
+        if (!message) { showModalError("请填写提交说明"); return; }
+        closeModal();
+        setBusy(true);
+        setBanner("info", "正在提交项目文档…");
+        try {
+          var result = await api("project/commit", { document: state.path, paths: checked, message: message });
+          clearBanner();
+          toast((result && result.message) || "已提交项目版本");
+          setBusy(false);
+          state.overview.checked = {};
+          await refresh({ quiet: true });
+          await refreshOverview();
+        } catch (error) { clearBanner(); setBusy(false); showError(error); }
+      }
+    });
+  }
+
+  // ---- 批注与修订 --------------------------------------------------------------------------
+
+  function formatWordDate(value) {
+    if (!value) return "";
+    try {
+      var date = new Date(value);
+      if (isNaN(date.getTime())) return String(value);
+      function pad(n) { return n < 10 ? "0" + n : "" + n; }
+      return (date.getMonth() + 1) + "月" + date.getDate() + "日 " + pad(date.getHours()) + ":" + pad(date.getMinutes());
+    } catch (e) { return String(value); }
+  }
+
+  function trackedChangeLabel(type) {
+    var value = String(type || "").toLowerCase();
+    if (value.indexOf("insert") >= 0 || value.indexOf("add") >= 0) return "插入";
+    if (value.indexOf("delete") >= 0 || value.indexOf("remove") >= 0) return "删除";
+    if (value.indexOf("format") >= 0) return "格式";
+    if (value.indexOf("move") >= 0) return "移动";
+    return String(type || "修订");
+  }
+
+  async function refreshReview(quiet) {
+    var notice = $("reviewNotice"), list = $("reviewList"), meta = $("reviewMeta"), badge = $("reviewBadge");
+    if (!notice || !list) return;
+    if (!state.path) {
+      notice.textContent = "请先打开并保存一份 .docx 文档。";
+      notice.classList.remove("hidden");
+      list.innerHTML = "";
+      if (meta) meta.textContent = "";
+      if (badge) badge.classList.add("hidden");
+      return;
+    }
+    if (!(window.Word && typeof Word.run === "function")) {
+      notice.textContent = "当前环境无法调用 Word API（Office.js 未就绪），无法读取批注和修订。";
+      notice.classList.remove("hidden");
+      return;
+    }
+    var review = state.reviews;
+    var commentsSupported = !!state.capabilities.comments;
+    var revisionsSupported = !!state.capabilities.revisions;
+    try {
+      var comments = [], revisions = [];
+      await Word.run(async function (context) {
+        var body = context.document.body;
+        var commentColl = null, changeColl = null;
+        if (commentsSupported) {
+          commentColl = body.getComments();
+          commentColl.load("items");
+        }
+        if (revisionsSupported) {
+          changeColl = body.getTrackedChanges();
+          changeColl.load("items");
+        }
+        await context.sync();
+        if (commentColl) {
+          for (var i = 0; i < commentColl.items.length; i++) {
+            var comment = commentColl.items[i];
+            comment.load("authorName,content,creationDate");
+          }
+        }
+        if (changeColl) {
+          for (var j = 0; j < changeColl.items.length; j++) {
+            var change = changeColl.items[j];
+            change.load("author,date,type,text");
+          }
+        }
+        if ((commentColl && commentColl.items.length) || (changeColl && changeColl.items.length)) await context.sync();
+        if (commentColl) {
+          comments = commentColl.items.map(function (c, index) {
+            return { kind: "comment", index: index, author: c.authorName || "", date: formatWordDate(c.creationDate), text: c.content || "" };
+          });
+        }
+        if (changeColl) {
+          revisions = changeColl.items.map(function (c, index) {
+            return { kind: "revision", index: index, author: c.author || "", date: formatWordDate(c.date), type: trackedChangeLabel(c.type), text: c.text || "", desc: "" };
+          });
+        }
+      });
+      review.comments = comments;
+      review.revisions = revisions;
+      review.commentsUnsupported = !commentsSupported;
+      review.revisionsUnsupported = !revisionsSupported;
+      review.error = "";
+    } catch (error) {
+      review.error = errorText(error) || String(error && error.message || error);
+    }
+    renderReview();
+  }
+
+  function renderReview() {
+    var review = state.reviews;
+    var notice = $("reviewNotice"), meta = $("reviewMeta"), badge = $("reviewBadge");
+    if (!notice) return;
+    var count = review.comments.length + review.revisions.length;
+    if (badge) {
+      badge.textContent = String(count);
+      badge.classList.toggle("hidden", count === 0);
+    }
+    if (meta) meta.textContent = "批注 " + review.comments.length + " · 修订 " + review.revisions.length;
+    var notes = [];
+    if (review.commentsUnsupported) notes.push("当前 Word 版本不支持通过加载项读取批注（需要 WordApi 1.4），请在 Word「审阅」选项卡中查看。");
+    if (review.revisionsUnsupported) notes.push("当前 Word 版本不支持通过加载项读取或处理修订（需要 WordApi 1.6），请在 Word「审阅」选项卡中处理。");
+    if (review.error) notes.push("读取批注/修订失败：" + review.error);
+    notice.textContent = notes.join("\n");
+    notice.classList.toggle("hidden", notes.length === 0);
+    var acceptAll = $("acceptAllRevsBtn"), rejectAll = $("rejectAllRevsBtn");
+    var canTrack = !review.revisionsUnsupported && review.revisions.length > 0;
+    if (acceptAll) { acceptAll.classList.remove("hidden"); acceptAll.disabled = !canTrack; }
+    if (rejectAll) { rejectAll.classList.remove("hidden"); rejectAll.disabled = !canTrack; }
+    renderReviewList();
+  }
+
+  function renderReviewList() {
+    var list = $("reviewList");
+    if (!list) return;
+    if (!state.path) { list.innerHTML = '<div class="rv-empty">请先打开并保存一份 .docx 文档。</div>'; return; }
+    var review = state.reviews;
+    var filter = review.filter || "all";
+    var items = [];
+    if (filter !== "revisions") review.comments.forEach(function (c) { items.push({ kind: "comment", data: c }); });
+    if (filter !== "comments") review.revisions.forEach(function (r) { items.push({ kind: "revision", data: r }); });
+    if (!items.length) {
+      var hint = review.error ? "读取失败，请检查文档状态后点击「刷新」重试。" :
+        (review.commentsUnsupported || review.revisionsUnsupported ? "当前功能受 Word 版本限制，详见上方说明。" : "当前文档里没有" + (filter === "comments" ? "批注" : filter === "revisions" ? "修订" : "批注或修订") + "。");
+      list.innerHTML = '<div class="rv-empty">' + esc(hint) + "</div>";
+      return;
+    }
+    list.innerHTML = items.map(function (item) {
+      var d = item.data;
+      if (item.kind === "comment") {
+        return '<div class="rv-item comment">' +
+          '<div class="rv-head"><span class="rv-kind">批注</span><span>' + esc(d.author || "未知作者") + "</span><span>" + esc(d.date || "") + "</span></div>" +
+          '<div class="rv-text">' + esc(d.text || "（无内容）") + "</div>" +
+          '<div class="rv-actions"><button type="button" class="mini" data-rv-locate="comment:' + d.index + '">定位到批注</button></div>' +
+        "</div>";
+      }
+      var content = d.text ? esc(d.text) : (d.desc ? esc(d.desc) : "（修订内容）");
+      return '<div class="rv-item revision">' +
+        '<div class="rv-head"><span class="rv-kind">修订 · ' + esc(d.type || "") + "</span><span>" + esc(d.author || "未知作者") + "</span><span>" + esc(d.date || "") + "</span></div>" +
+        '<div class="rv-text">' + content + "</div>" +
+        '<div class="rv-actions"><button type="button" class="mini accent" data-rv-accept="' + d.index + '">接受</button>' +
+        '<button type="button" class="mini danger-text" data-rv-reject="' + d.index + '">拒绝</button></div>' +
+      "</div>";
+    }).join("");
+  }
+
+  async function locateComment(index) {
+    if (!(window.Word && typeof Word.run === "function") || !state.capabilities.comments) {
+      toast("当前 Word 版本不支持定位批注");
+      return;
+    }
+    try {
+      await Word.run(async function (context) {
+        var comments = context.document.body.getComments();
+        comments.load("items");
+        await context.sync();
+        var comment = comments.items[index];
+        if (!comment) throw new Error("该批注已不存在，请刷新列表");
+        if (typeof comment.getRange === "function") {
+          var range = comment.getRange();
+          if (range && typeof range.select === "function") range.select();
+          await context.sync();
+        } else {
+          throw new Error("当前 Word 版本不支持跳转到批注位置");
+        }
+      });
+      toast("已定位到批注");
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  async function resolveRevision(index, accept) {
+    if (!(window.Word && typeof Word.run === "function") || !state.capabilities.revisions) {
+      toast("当前 Word 版本不支持处理修订");
+      return;
+    }
+    if (state.busy) return;
+    setBusy(true);
+    clearBanner();
+    try {
+      await Word.run(async function (context) {
+        var changes = context.document.body.getTrackedChanges();
+        changes.load("items");
+        await context.sync();
+        var change = changes.items[index];
+        if (!change) throw new Error("该修订已不存在，请刷新列表");
+        if (accept) change.accept(); else change.reject();
+        await context.sync();
+      });
+      await saveOrExplain();
+      toast(accept ? "已接受该修订" : "已拒绝该修订");
+      setBusy(false);
+      await refreshReview(true);
+      refresh({ quiet: true });
+    } catch (error) {
+      setBusy(false);
+      if (error && error.local) setBanner("error", errorText(error));
+      else showError(error);
+    }
+  }
+
+  async function resolveAllRevisions(accept) {
+    if (!(window.Word && typeof Word.run === "function") || !state.capabilities.revisions) {
+      toast("当前 Word 版本不支持处理修订");
+      return;
+    }
+    if (state.busy) return;
+    setBusy(true);
+    clearBanner();
+    try {
+      await Word.run(async function (context) {
+        var changes = context.document.body.getTrackedChanges();
+        changes.load("items");
+        await context.sync();
+        if (!changes.items.length) { return; }
+        if (accept) changes.acceptAll(); else changes.rejectAll();
+        await context.sync();
+      });
+      await saveOrExplain();
+      toast(accept ? "已接受全部修订" : "已拒绝全部修订");
+      setBusy(false);
+      await refreshReview(true);
+      refresh({ quiet: true });
+    } catch (error) {
+      setBusy(false);
+      if (error && error.local) setBanner("error", errorText(error));
+      else showError(error);
+    }
+  }
+
+  // ---- 差异摘要 ----------------------------------------------------------------------------
+
+  async function openDiffSummary(revision) {
+    if (!state.path || !state.status || state.busy) return;
+    setBusy(true);
+    clearBanner();
+    try {
+      var body = { document: state.path };
+      if (revision) body.revision = revision.id;
+      var summary = await api("version/diff-summary", body);
+      setBusy(false);
+      if (summary.unchanged) {
+        toast(revision ? "该提交与它的上一版本相比没有内容变化" : "当前内容与最新提交完全相同");
+        return;
+      }
+      var view = summary.view || {};
+      var stats = [];
+      if (summary.addedParagraphs) stats.push('<span class="diff-stat add">新增段落 +' + esc(summary.addedParagraphs) + "</span>");
+      if (summary.removedParagraphs) stats.push('<span class="diff-stat del">删除段落 -' + esc(summary.removedParagraphs) + "</span>");
+      if (summary.modifiedParagraphs) stats.push('<span class="diff-stat">修改段落 ' + esc(summary.modifiedParagraphs) + "</span>");
+      if (summary.formattingChanges) stats.push('<span class="diff-stat">格式变化 ' + esc(summary.formattingChanges) + "</span>");
+      if (summary.mediaAdded) stats.push('<span class="diff-stat add">新增媒体 +' + esc(summary.mediaAdded) + "</span>");
+      if (summary.mediaRemoved) stats.push('<span class="diff-stat del">删除媒体 -' + esc(summary.mediaRemoved) + "</span>");
+      if (summary.tablesDelta) stats.push('<span class="diff-stat">表格 ' + (summary.tablesDelta > 0 ? "+" : "") + esc(summary.tablesDelta) + "</span>");
+      if (summary.commentsDelta) stats.push('<span class="diff-stat">批注 ' + (summary.commentsDelta > 0 ? "+" : "") + esc(summary.commentsDelta) + "</span>");
+      var diffText = String(summary.diffText || "");
+      if (diffText.length > 12000) diffText = diffText.slice(0, 12000) + "\n…（差异较长，已截断；完整内容可点击「预览」或「另存」后查看）";
+      var glance = view.glance || view.subtitle || summary.suggestedBody || "";
+      var html = '<div class="diff-summary">' +
+        (glance ? '<div class="diff-glance">' + esc(glance) + "</div>" : "") +
+        (stats.length ? '<div class="diff-stats">' + stats.join("") + "</div>" : "") +
+        (diffText ? '<pre class="diff-text">' + esc(diffText) + "</pre>" : '<div class="muted" style="font-size:12px">该版本只有元数据或格式变化，没有可显示的段落差异。</div>') +
+      "</div>";
+      var title = revision ? "对比：" + String(revision.shortId || revision.subject || "") : "对比最新提交";
+      openModal({
+        title: title,
+        bodyHtml: html,
+        hideOk: true,
+        cancelLabel: "关闭",
+        onCancel: closeModal
+      });
+      var modalCancel = $("modalCancel");
+      if (modalCancel) modalCancel.textContent = "关闭";
+    } catch (error) {
+      setBusy(false);
+      showError(error);
+    }
+  }
+
+  async function compareSelectedRevisions() {
+    if (!state.path || !state.status || state.busy) return;
+    var chosen = state.selectedRevs || [];
+    if (chosen.length !== 2) { toast("请勾选两条提交再对比"); return; }
+    var history = state.status.history || [];
+    var first = history.find(function (r) { return r.id === chosen[0]; });
+    var second = history.find(function (r) { return r.id === chosen[1]; });
+    if (!first || !second) return;
+    setBusy(true);
+    clearBanner();
+    try {
+      var result = await api("version/compare", { document: state.path, revision: first.id, other: second.id });
+      setBusy(false);
+      openModal({
+        title: "对比两个版本",
+        bodyHtml: '<div>已把两个版本分别提取为临时 .docx 文件，可在 Word 或 Finder 中查看：</div>' +
+          '<div class="quote">' + esc(first.shortId || first.id) + " · " + esc(first.subject || "") +
+            '<div class="quote-meta">' + esc(first.dateText || "") + "</div></div>" +
+          '<div class="quote">' + esc(second.shortId || second.id) + " · " + esc(second.subject || "") +
+            '<div class="quote-meta">' + esc(second.dateText || "") + "</div></div>" +
+          '<div class="modal-note">版本一：' + esc(result.original || "") + "<br>版本二：" + esc(result.revised || "") + "</div>" +
+          '<div class="overview-actions" style="margin-top:10px">' +
+            '<button type="button" class="mini" id="compareRevealOriginal">显示版本一</button>' +
+            '<button type="button" class="mini" id="compareRevealRevised">显示版本二</button>' +
+            '<button type="button" class="mini accent" id="compareOpenOriginal">用 Word 打开版本一</button>' +
+            '<button type="button" class="mini accent" id="compareOpenRevised">用 Word 打开版本二</button>' +
+          "</div>",
+        hideOk: true,
+        cancelLabel: "关闭",
+        onOpen: function () {
+          var a = $("compareRevealOriginal"), b = $("compareRevealRevised"), c = $("compareOpenOriginal"), d = $("compareOpenRevised");
+          if (a) a.addEventListener("click", function () { reveal(result.original); });
+          if (b) b.addEventListener("click", function () { reveal(result.revised); });
+          if (c) c.addEventListener("click", function () { openWordDoc(result.original); });
+          if (d) d.addEventListener("click", function () { openWordDoc(result.revised); });
+        }
+      });
+    } catch (error) {
+      setBusy(false);
+      showError(error);
+    }
+  }
+
+  // ---- 设置 --------------------------------------------------------------------------------
+
+  async function loadSettings() {
+    var root = $("settingsBody");
+    if (!root) return;
+    root.innerHTML = '<section class="card"><div class="ws-empty">正在读取服务信息…</div></section>';
+    try {
+      var info = await api("info", {});
+      var stats = null;
+      try { stats = await api("storage/stats", state.path ? { document: state.path } : {}); } catch (e) { stats = null; }
+      state.settings = { info: info, stats: stats };
+      renderSettings();
+    } catch (error) {
+      root.innerHTML = '<section class="card"><div class="ws-empty">读取设置失败：' + esc(errorText(error)) + "</div></section>";
+    }
+  }
+
+  function formatBytes(bytes) {
+    var n = Number(bytes || 0);
+    if (n < 1024) return n + " B";
+    var units = ["KB", "MB", "GB", "TB"];
+    var i = -1;
+    do { n = n / 1024; i++; } while (n >= 1024 && i < units.length - 1);
+    return n.toFixed(n >= 10 ? 1 : 2) + " " + units[i];
+  }
+
+  function renderSettings() {
+    var root = $("settingsBody");
+    var data = state.settings;
+    if (!root || !data) return;
+    var info = data.info || {};
+    var stats = data.stats || {};
+    var git = info.git || {};
+    var docHistory = stats.documentHistory || {};
+    var capabilities = state.capabilities || {};
+    function cap(value) { return value ? "支持" : "不支持（需较新 Word）"; }
+    var html = "";
+    html += '<section class="card settings-block">' +
+      "<h3>服务信息</h3>" +
+      '<dl class="kv">' +
+        "<dt>服务版本</dt><dd>" + esc(info.version || "-") + "</dd>" +
+        "<dt>运行系统</dt><dd>" + esc((info.os || "-") + " / " + (info.arch || "-")) + "</dd>" +
+        "<dt>数据目录</dt><dd>" + esc(info.dataDirectory || "-") + "</dd>" +
+        "<dt>日志目录</dt><dd>" + esc(info.logDirectory || "-") + "</dd>" +
+        "<dt>Git</dt><dd>" + (git.found ? esc((git.version || "") + " · " + (git.path || "")) : "未找到 Git") + "</dd>" +
+      "</dl>" +
+      '<div class="settings-actions">' +
+        '<button type="button" class="mini" id="settingsRevealDataBtn">打开数据目录</button>' +
+        '<button type="button" class="mini" id="settingsRevealLogsBtn">打开日志目录</button>' +
+        '<button type="button" class="mini" id="settingsRefreshBtn">刷新</button>' +
+      "</div>" +
+    "</section>";
+
+    html += '<section class="card settings-block">' +
+      "<h3>存储与缓存</h3>" +
+      (stats.summary ? '<div class="diff-glance">' + esc(stats.summary) + "</div>" : "") +
+      '<dl class="kv">' +
+        "<dt>历史仓库</dt><dd>" + esc(formatBytes(stats.repositoriesBytes)) + "（" + esc(stats.repositoriesCount || 0) + " 个）</dd>" +
+        "<dt>临时会话</dt><dd>" + esc(formatBytes(stats.sessionsBytes)) + "（" + esc(stats.sessionsCount || 0) + " 个）</dd>" +
+        "<dt>日志</dt><dd>" + esc(formatBytes(stats.logsBytes)) + "（" + esc(stats.logsCount || 0) + " 个）</dd>" +
+        "<dt>合计</dt><dd>" + esc(formatBytes(stats.totalBytes)) + "</dd>" +
+      "</dl>" +
+      '<div class="settings-actions">' +
+        '<button type="button" class="mini" id="settingsCleanCacheBtn">清理缓存</button>' +
+        '<button type="button" class="mini danger-text" id="settingsDeleteHistoryBtn"' + (docHistory.canDelete ? "" : " disabled") + ">删除本文档历史…</button>" +
+      "</div>" +
+      '<div class="br-note">' + esc(docHistory.summary || "清理缓存只删除临时预览/比较副本，不会动历史记录或你的文档。") + "</div>" +
+    "</section>";
+
+    html += '<section class="card settings-block">' +
+      "<h3>Word 能力</h3>" +
+      '<dl class="kv">' +
+        "<dt>批注读取</dt><dd>" + cap(capabilities.comments) + "</dd>" +
+        "<dt>修订处理</dt><dd>" + cap(capabilities.revisions) + "</dd>" +
+        "<dt>直接打开文档</dt><dd>" + cap(capabilities.openDocument) + "</dd>" +
+      "</dl>" +
+      '<div class="br-note">Mac 版 Word 的加载项只能使用一个任务窗格；左、右窗格在 WordGit for Mac 中合并为顶部「版本 / 项目 / 概览 / 审阅 / 设置」视图切换。</div>' +
+    "</section>";
+
+    root.innerHTML = html;
+    var revealData = $("settingsRevealDataBtn");
+    if (revealData) revealData.addEventListener("click", function () { reveal(info.dataDirectory); });
+    var revealLogs = $("settingsRevealLogsBtn");
+    if (revealLogs) revealLogs.addEventListener("click", function () { reveal(info.logDirectory); });
+    var refreshBtn = $("settingsRefreshBtn");
+    if (refreshBtn) refreshBtn.addEventListener("click", function () { loadSettings(); });
+    var cleanBtn = $("settingsCleanCacheBtn");
+    if (cleanBtn) cleanBtn.addEventListener("click", cleanCache);
+    var deleteBtn = $("settingsDeleteHistoryBtn");
+    if (deleteBtn) deleteBtn.addEventListener("click", function () { askDeleteDocumentHistory(docHistory); });
+  }
+
+  function cleanCache() {
+    openModal({
+      title: "清理缓存",
+      bodyHtml: "<div>将删除临时预览/对比副本和其他闲置缓存文件。</div>" +
+        '<div class="modal-note">不会删除任何提交历史、分支、远程仓库，也不会改动你的 .docx 文档。</div>',
+      okLabel: "清理",
+      onOk: async function () {
+        closeModal();
+        setBusy(true);
+        try {
+          var result = await api("storage/clean-cache", {});
+          toast((result && result.message) || "缓存已清理");
+          setBusy(false);
+          loadSettings();
+        } catch (error) { setBusy(false); showError(error); }
+      }
+    });
+  }
+
+  function askDeleteDocumentHistory(docHistory) {
+    if (!docHistory || !docHistory.canDelete) { toast("当前文档历史不可删除"); return; }
+    var fileName = docHistory.fileName || baseName(state.path || "");
+    openModal({
+      title: "删除本文档历史",
+      bodyHtml: "<div>将永久删除 <b>" + esc(fileName) + "</b> 的 WordGit 本地历史仓库（提交记录、分支、标签）；<b>不会删除或改动你的 .docx 文档本身</b>。</div>" +
+        '<div class="modal-note">此操作不可撤销，建议先确认远程仓库已推送重要版本。</div>' +
+        '<label class="field-label" style="margin-top:8px">请输入文件名确认</label>' +
+        '<input id="modalTextInput" class="modal-input" type="text" placeholder="' + esc(fileName) + '" spellcheck="false" autocomplete="off">' +
+        '<label style="display:flex;gap:6px;align-items:flex-start;margin-top:8px;font-size:12px;line-height:1.5"><input type="checkbox" id="modalAckCheck"><span>我已知晓此操作不可撤销，确认删除本地历史。</span></label>',
+      okLabel: "永久删除",
+      okClass: "danger",
+      onOpen: function () { var input = $("modalTextInput"); if (input) input.focus(); },
+      onOk: async function () {
+        var typed = ($("modalTextInput").value || "").trim();
+        var ack = $("modalAckCheck") && $("modalAckCheck").checked;
+        if (typed !== fileName) { showModalError("输入的文件名与当前文档不一致"); return; }
+        if (!ack) { showModalError("请勾选确认项"); return; }
+        closeModal();
+        setBusy(true);
+        try {
+          await api("storage/delete-document-history", { document: state.path, confirmName: fileName, acknowledged: true });
+          toast("本文档历史已删除");
+          setBusy(false);
+          await refresh({ quiet: true });
+          loadSettings();
+        } catch (error) { setBusy(false); showError(error); }
+      }
+    });
+  }
+
+  // ---- 事件绑定（新增） ---------------------------------------------------------------------
+
+  function bindExtraEvents() {
+    var nav = $("viewNav");
+    if (nav) {
+      nav.addEventListener("click", function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest(".nav-btn") : null;
+        if (!btn) return;
+        setView(btn.getAttribute("data-view"));
+      });
+    }
+
+    var compareLatest = $("compareLatestBtn");
+    if (compareLatest) compareLatest.addEventListener("click", function () { openDiffSummary(null); });
+    var quickImport = $("quickImportBtn");
+    if (quickImport) quickImport.addEventListener("click", function () { if (state.status) openImportDialog(); });
+    var quickBranch = $("quickBranchBtn");
+    if (quickBranch) quickBranch.addEventListener("click", function () { if (state.status) openBranchDialog(); });
+    var openReviewView = $("openReviewViewBtn");
+    if (openReviewView) openReviewView.addEventListener("click", function () { setView("review"); });
+
+    var historySearch = $("historySearch");
+    if (historySearch) {
+      historySearch.addEventListener("input", function () {
+        state.historyQuery = historySearch.value || "";
+        if (state.status) renderGraph(state.status);
+      });
+    }
+    var historyFilter = $("historyFilter");
+    if (historyFilter) {
+      historyFilter.addEventListener("change", function () {
+        state.historyBranch = historyFilter.value || "all";
+        if (state.status) renderGraph(state.status);
+      });
+    }
+    var compareSelected = $("compareSelectedBtn");
+    if (compareSelected) compareSelected.addEventListener("click", compareSelectedRevisions);
+    var compareClear = $("compareClearBtn");
+    if (compareClear) compareClear.addEventListener("click", function () {
+      state.selectedRevs = [];
+      if (state.status) renderGraph(state.status);
+    });
+
+    var graph = $("graph");
+    if (graph) {
+      graph.addEventListener("click", function (event) {
+        var action = event.target && event.target.closest ? event.target.closest("[data-act]") : null;
+        if (action) {
+          event.stopPropagation();
+          var rev = revisionAt(Number(action.getAttribute("data-index")));
+          if (!rev) return;
+          var act = action.getAttribute("data-act");
+          if (act === "preview") previewRevision(rev);
+          else if (act === "diff") openDiffSummary(rev);
+          else if (act === "export") exportRevision(rev);
+          else if (act === "restore") askRestore(rev);
+          return;
+        }
+        var row = event.target && event.target.closest ? event.target.closest(".commit-row") : null;
+        if (!row) return;
+        var revId = row.getAttribute("data-rev");
+        if (!revId) return;
+        var current = state.selectedRevs || [];
+        if (current.indexOf(revId) >= 0) state.selectedRevs = current.filter(function (id) { return id !== revId; });
+        else if (current.length < 2) state.selectedRevs = current.concat([revId]);
+        else state.selectedRevs = [current[1], revId];
+        if (state.status) renderGraph(state.status);
+      });
+    }
+
+    // 项目侧栏
+    var chooseFolder = $("chooseFolderBtn");
+    if (chooseFolder) chooseFolder.addEventListener("click", chooseProjectFolder);
+    var openFolder = $("openFolderBtn");
+    if (openFolder) openFolder.addEventListener("click", openFolderFromInput);
+    var folderInput = $("projectFolderInput");
+    if (folderInput) folderInput.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") { event.preventDefault(); openFolderFromInput(); }
+    });
+    var projectRefresh = $("projectRefreshBtn");
+    if (projectRefresh) projectRefresh.addEventListener("click", function () {
+      var input = $("projectFolderInput");
+      if (input && input.value.trim()) loadWorkspace(input.value.trim());
+    });
+    var projectMake = $("projectMakeBtn");
+    if (projectMake) projectMake.addEventListener("click", askMakeProject);
+    var projectOverview = $("projectOverviewBtn");
+    if (projectOverview) projectOverview.addEventListener("click", function () { setView("overview"); });
+    var cloneRepo = $("cloneRepoBtn");
+    if (cloneRepo) cloneRepo.addEventListener("click", openCloneDialog);
+    var projectReveal = $("projectRevealBtn");
+    if (projectReveal) projectReveal.addEventListener("click", function () {
+      var target = state.workspace.selected || state.workspace.folder;
+      if (target) reveal(target);
+    });
+    var newDocBtn = $("wsNewDocBtn");
+    if (newDocBtn) newDocBtn.addEventListener("click", askNewDocument);
+    var newFolderBtn = $("wsNewFolderBtn");
+    if (newFolderBtn) newFolderBtn.addEventListener("click", askNewFolder);
+    var renameBtn = $("wsRenameBtn");
+    if (renameBtn) renameBtn.addEventListener("click", askRenameSelected);
+    var duplicateBtn = $("wsDuplicateBtn");
+    if (duplicateBtn) duplicateBtn.addEventListener("click", duplicateSelected);
+    var trashBtn = $("wsTrashBtn");
+    if (trashBtn) trashBtn.addEventListener("click", askTrashSelected);
+
+    var tree = $("workspaceTree");
+    if (tree) {
+      tree.addEventListener("click", function (event) {
+        var open = event.target && event.target.closest ? event.target.closest("[data-ws-open]") : null;
+        if (open) { event.stopPropagation(); openWordDoc(open.getAttribute("data-ws-open")); return; }
+        var row = event.target && event.target.closest ? event.target.closest(".ws-item") : null;
+        if (!row) return;
+        var path = row.getAttribute("data-path");
+        if (row.getAttribute("data-dir") === "1") {
+          state.workspace.selected = path;
+          toggleWorkspaceFolder(path);
+        } else {
+          state.workspace.selected = path;
+          renderProject();
+        }
+      });
+      tree.addEventListener("dblclick", function (event) {
+        var row = event.target && event.target.closest ? event.target.closest(".ws-item") : null;
+        if (!row) return;
+        if (row.getAttribute("data-dir") === "1") return;
+        openWordDoc(row.getAttribute("data-path"));
+      });
+    }
+    var recentBox = $("recentDocs");
+    if (recentBox) {
+      recentBox.addEventListener("click", function (event) {
+        var show = event.target && event.target.closest ? event.target.closest("[data-recent-reveal]") : null;
+        if (show) { event.stopPropagation(); reveal(show.getAttribute("data-recent-reveal")); return; }
+        var row = event.target && event.target.closest ? event.target.closest("[data-recent-open]") : null;
+        if (row) openWordDoc(row.getAttribute("data-recent-open"));
+      });
+    }
+
+    // 批注与修订
+    var reviewRefresh = $("reviewRefreshBtn");
+    if (reviewRefresh) reviewRefresh.addEventListener("click", function () { refreshReview(false); });
+    var reviewImport = $("reviewImportBtn");
+    if (reviewImport) reviewImport.addEventListener("click", function () {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档，再导入返稿"); return; }
+      openImportDialog();
+    });
+    var reviewFilter = $("reviewFilter");
+    if (reviewFilter) reviewFilter.addEventListener("click", function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest("button[data-rfilter]") : null;
+      if (!btn) return;
+      var filter = btn.getAttribute("data-rfilter");
+      state.reviews.filter = filter;
+      var siblings = reviewFilter.querySelectorAll("button");
+      for (var i = 0; i < siblings.length; i++) siblings[i].classList.toggle("active", siblings[i] === btn);
+      renderReviewList();
+    });
+    var reviewList = $("reviewList");
+    if (reviewList) reviewList.addEventListener("click", function (event) {
+      var locate = event.target && event.target.closest ? event.target.closest("[data-rv-locate]") : null;
+      if (locate) {
+        var parts = String(locate.getAttribute("data-rv-locate") || "").split(":");
+        if (parts[0] === "comment") locateComment(Number(parts[1]));
+        return;
+      }
+      var accept = event.target && event.target.closest ? event.target.closest("[data-rv-accept]") : null;
+      if (accept) { resolveRevision(Number(accept.getAttribute("data-rv-accept")), true); return; }
+      var reject = event.target && event.target.closest ? event.target.closest("[data-rv-reject]") : null;
+      if (reject) { resolveRevision(Number(reject.getAttribute("data-rv-reject")), false); }
+    });
+    var acceptAll = $("acceptAllRevsBtn");
+    if (acceptAll) acceptAll.addEventListener("click", function () { resolveAllRevisions(true); });
+    var rejectAll = $("rejectAllRevsBtn");
+    if (rejectAll) rejectAll.addEventListener("click", function () { resolveAllRevisions(false); });
+  }
+
   function fatal(message) {
     showEmpty("WordGit 无法启动", message);
   }
@@ -1242,9 +2798,17 @@
     els.emptyTitle = $("emptyTitle");
     els.emptyText = $("emptyText");
     els.toast = $("toast");
+    els.graphContent = $("graphContent");
+    detectCapabilities();
+    renderRecentDocs();
     bindEvents();
+    bindExtraEvents();
+    installRibbonWatcher();
+    var params = parseQuery();
+    state.pendingAction = params.action || "";
+    if (params.view) setView(params.view);
     showEmpty("正在读取文档…", "");
-    refresh();
+    refresh().then(flushPendingAction);
   }
 
   function boot() {

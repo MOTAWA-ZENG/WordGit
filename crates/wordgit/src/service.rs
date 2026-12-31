@@ -334,6 +334,7 @@ pub fn router(state: AppState) -> Router {
     route!(api, "/api/v1/workspace/migrate-history", Context::workspace_migrate_history);
     route!(api, "/api/v1/workspace/trash", Context::workspace_trash);
     route!(api, "/api/v1/workspace/reveal", Context::workspace_reveal);
+    route!(api, "/api/v1/workspace/choose", Context::workspace_choose);
     route!(api, "/api/v1/project/create", Context::project_create);
     route!(api, "/api/v1/project/status", Context::project_status);
     route!(api, "/api/v1/project/commit", Context::project_commit);
