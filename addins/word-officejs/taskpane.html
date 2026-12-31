@@ -23,12 +23,27 @@
     </button>
   </header>
 
-  <nav class="nav" id="viewNav" aria-label="功能视图">
-    <button type="button" class="nav-btn active" data-view="graph">版本</button>
-    <button type="button" class="nav-btn" data-view="project">项目</button>
-    <button type="button" class="nav-btn" data-view="overview">概览</button>
-    <button type="button" class="nav-btn" data-view="review">审阅<span class="nav-badge hidden" id="reviewBadge"></span></button>
-    <button type="button" class="nav-btn" data-view="settings">设置</button>
+  <nav class="nav" id="viewNav" aria-label="功能视图" role="tablist">
+    <button type="button" class="nav-btn active" data-view="graph" role="tab" aria-selected="true">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="4" cy="3" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="4" cy="13" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="5.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 4.6v6.8M12 7.1c0 2.2-2 2.4-4 2.4-1.6 0-3 .5-3.4 1.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span>版本</span>
+    </button>
+    <button type="button" class="nav-btn" data-view="project" role="tab" aria-selected="false">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1.8 4.2h4l1.3 1.5h7.1v6.8a1.2 1.2 0 0 1-1.2 1.2H3a1.2 1.2 0 0 1-1.2-1.2V4.2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M4.8 9h6.4M4.8 11.2h4.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span>项目</span>
+    </button>
+    <button type="button" class="nav-btn" data-view="overview" role="tab" aria-selected="false">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2.2" width="5" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="2.2" width="5" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="8.8" width="5" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="8.8" width="5" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+      <span>概览</span>
+    </button>
+    <button type="button" class="nav-btn" data-view="review" role="tab" aria-selected="false">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.2 3.4a1.4 1.4 0 0 1 1.4-1.4h8.8a1.4 1.4 0 0 1 1.4 1.4v6.2a1.4 1.4 0 0 1-1.4 1.4H7l-2.8 2.4V11H3.6a1.4 1.4 0 0 1-1.4-1.4V3.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.2 5.2h5.6M5.2 7.5h3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span>审阅</span><span class="nav-badge hidden" id="reviewBadge"></span>
+    </button>
+    <button type="button" class="nav-btn" data-view="settings" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>设置</span>
+    </button>
   </nav>
 
   <div id="banner" class="banner hidden" role="status"></div>

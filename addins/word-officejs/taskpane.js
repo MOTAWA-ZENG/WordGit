@@ -1317,7 +1317,9 @@
     state.view = view;
     var buttons = document.querySelectorAll(".nav-btn");
     for (var i = 0; i < buttons.length; i++) {
-      buttons[i].classList.toggle("active", buttons[i].getAttribute("data-view") === view);
+      var isActive = buttons[i].getAttribute("data-view") === view;
+      buttons[i].classList.toggle("active", isActive);
+      buttons[i].setAttribute("aria-selected", isActive ? "true" : "false");
     }
     var views = { graph: "viewGraph", project: "viewProject", overview: "viewOverview", review: "viewReview", settings: "viewSettings" };
     Object.keys(views).forEach(function (name) {
@@ -1366,6 +1368,17 @@
     } else if (action === "delete-branch" || action === "branch-dialog") {
       if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档"); return; }
       openBranchDialog();
+    } else if (action === "focus-commit") {
+      if (!state.path || !state.status) { toast("请先打开并保存一份 .docx 文档"); return; }
+      setView("graph");
+      var msgInput = $("message");
+      if (msgInput) {
+        if (typeof msgInput.scrollIntoView === "function") {
+          try { msgInput.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { msgInput.scrollIntoView(); }
+        }
+        setTimeout(function () { try { msgInput.focus(); } catch (e) {} }, 120);
+      }
+      toast("写一句提交说明，然后点「提交版本」");
     } else if (action === "focus-history") {
       setView("graph");
       var section = $("historySec");
