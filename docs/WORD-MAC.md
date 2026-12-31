@@ -28,7 +28,7 @@ WordGit 在 macOS 上除 WPS 文字加载项外，还为 **Microsoft Word** 提�
     - **保留当前内容**：不改文档，只把这次合并记入历史；
     - 需要逐段保留两边改动时：先「保留当前稿」合并，再「导出」来源版本为 `.docx`，把需要的段落复制进当前稿后提交。
 - **写回后需重开文档**：合并 / 切换 / 恢复写回磁盘后，Word 中仍显示旧内容，需按横幅提示关闭文档（不保存）再重新打开。
-- **功能区按钮**：`addins/word-officejs/manifest.xml` 已声明独立的 **WordGit** 自定义选项卡，包含六组共 20 个按钮，每个按钮都配有贴合功能的 Word 风格图标（`addins/word-officejs/ribbon-icons/`，16/32/80 px 三档，由 `scripts/make-word-ribbon-icons.py` 生成）：
+- **功能区按钮**：`addins/word-officejs/manifest.xml` 已声明独立的 **WordGit** 自定义选项卡，包含六组共 20 个按钮，每个按钮都配有贴合功能的 Word 风格图标（`addins/word-officejs/ribbon-icons/`，16/32/80 px 三档，由 `scripts/make-word-ribbon-icons.py` 生成）。Office 功能区图标只接受 HTTPS，因此清单里的图标地址指向本 fork 的 GitHub Pages（`https://motawa-zeng.github.io/WordGit/addins/word-officejs/...`），本地服务仍保留 `/word-addin/ribbon-icons/` 供预览与离线检查：
   - 提交与审阅：提交版本、提交图、对比版本、返稿合并；
   - 分支：新建分支、切换分支、合并分支、删除分支；
   - 历史旧版：预览旧版、另存旧版、恢复旧版（定位到提交历史，选择具体版本后操作）；

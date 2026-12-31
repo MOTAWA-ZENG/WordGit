@@ -10,8 +10,8 @@
   <DefaultLocale>zh-CN</DefaultLocale>
   <DisplayName DefaultValue="WordGit"/>
   <Description DefaultValue="为 Word 文档提供 Git 版本管理：提交版本、查看提交图、预览/导出/恢复旧版、分支与远程同步、项目侧栏、导入返稿并合并。" />
-  <IconUrl DefaultValue="http://localhost:{{PORT}}/word-addin/icon-32.png"/>
-  <HighResolutionIconUrl DefaultValue="http://localhost:{{PORT}}/word-addin/icon-80.png"/>
+  <IconUrl DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/icon-80.png"/>
   <SupportUrl DefaultValue="https://github.com/QTH1225/WordGit"/>
   <AppDomains>
     <AppDomain>http://localhost:{{PORT}}</AppDomain>
@@ -194,66 +194,66 @@
         <bt:Image id="Icon.16x16" DefaultValue="http://localhost:{{PORT}}/word-addin/icon-16.png"/>
         <bt:Image id="Icon.32x32" DefaultValue="http://localhost:{{PORT}}/word-addin/icon-32.png"/>
         <bt:Image id="Icon.80x80" DefaultValue="http://localhost:{{PORT}}/word-addin/icon-80.png"/>
-        <bt:Image id="Icon.Ribbon.Commit.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/commit-16.png"/>
-        <bt:Image id="Icon.Ribbon.Commit.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/commit-32.png"/>
-        <bt:Image id="Icon.Ribbon.Commit.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/commit-80.png"/>
-        <bt:Image id="Icon.Ribbon.Graph.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/graph-16.png"/>
-        <bt:Image id="Icon.Ribbon.Graph.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/graph-32.png"/>
-        <bt:Image id="Icon.Ribbon.Graph.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/graph-80.png"/>
-        <bt:Image id="Icon.Ribbon.Compare.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/compare-16.png"/>
-        <bt:Image id="Icon.Ribbon.Compare.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/compare-32.png"/>
-        <bt:Image id="Icon.Ribbon.Compare.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/compare-80.png"/>
-        <bt:Image id="Icon.Ribbon.ImportReview.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/import-review-16.png"/>
-        <bt:Image id="Icon.Ribbon.ImportReview.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/import-review-32.png"/>
-        <bt:Image id="Icon.Ribbon.ImportReview.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/import-review-80.png"/>
-        <bt:Image id="Icon.Ribbon.Merge.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/merge-16.png"/>
-        <bt:Image id="Icon.Ribbon.Merge.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/merge-32.png"/>
-        <bt:Image id="Icon.Ribbon.Merge.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/merge-80.png"/>
-        <bt:Image id="Icon.Ribbon.BranchNew.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/branch-new-16.png"/>
-        <bt:Image id="Icon.Ribbon.BranchNew.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/branch-new-32.png"/>
-        <bt:Image id="Icon.Ribbon.BranchNew.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/branch-new-80.png"/>
-        <bt:Image id="Icon.Ribbon.BranchSwitch.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/branch-switch-16.png"/>
-        <bt:Image id="Icon.Ribbon.BranchSwitch.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/branch-switch-32.png"/>
-        <bt:Image id="Icon.Ribbon.BranchSwitch.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/branch-switch-80.png"/>
-        <bt:Image id="Icon.Ribbon.BranchDelete.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/branch-delete-16.png"/>
-        <bt:Image id="Icon.Ribbon.BranchDelete.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/branch-delete-32.png"/>
-        <bt:Image id="Icon.Ribbon.BranchDelete.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/branch-delete-80.png"/>
-        <bt:Image id="Icon.Ribbon.Preview.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/preview-16.png"/>
-        <bt:Image id="Icon.Ribbon.Preview.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/preview-32.png"/>
-        <bt:Image id="Icon.Ribbon.Preview.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/preview-80.png"/>
-        <bt:Image id="Icon.Ribbon.Export.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/export-16.png"/>
-        <bt:Image id="Icon.Ribbon.Export.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/export-32.png"/>
-        <bt:Image id="Icon.Ribbon.Export.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/export-80.png"/>
-        <bt:Image id="Icon.Ribbon.Restore.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/restore-16.png"/>
-        <bt:Image id="Icon.Ribbon.Restore.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/restore-32.png"/>
-        <bt:Image id="Icon.Ribbon.Restore.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/restore-80.png"/>
-        <bt:Image id="Icon.Ribbon.Project.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/project-16.png"/>
-        <bt:Image id="Icon.Ribbon.Project.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/project-32.png"/>
-        <bt:Image id="Icon.Ribbon.Project.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/project-80.png"/>
-        <bt:Image id="Icon.Ribbon.Overview.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/overview-16.png"/>
-        <bt:Image id="Icon.Ribbon.Overview.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/overview-32.png"/>
-        <bt:Image id="Icon.Ribbon.Overview.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/overview-80.png"/>
-        <bt:Image id="Icon.Ribbon.Pull.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/pull-16.png"/>
-        <bt:Image id="Icon.Ribbon.Pull.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/pull-32.png"/>
-        <bt:Image id="Icon.Ribbon.Pull.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/pull-80.png"/>
-        <bt:Image id="Icon.Ribbon.Push.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/push-16.png"/>
-        <bt:Image id="Icon.Ribbon.Push.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/push-32.png"/>
-        <bt:Image id="Icon.Ribbon.Push.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/push-80.png"/>
-        <bt:Image id="Icon.Ribbon.Fetch.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/fetch-16.png"/>
-        <bt:Image id="Icon.Ribbon.Fetch.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/fetch-32.png"/>
-        <bt:Image id="Icon.Ribbon.Fetch.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/fetch-80.png"/>
-        <bt:Image id="Icon.Ribbon.Link.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/link-16.png"/>
-        <bt:Image id="Icon.Ribbon.Link.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/link-32.png"/>
-        <bt:Image id="Icon.Ribbon.Link.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/link-80.png"/>
-        <bt:Image id="Icon.Ribbon.Clone.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/clone-16.png"/>
-        <bt:Image id="Icon.Ribbon.Clone.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/clone-32.png"/>
-        <bt:Image id="Icon.Ribbon.Clone.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/clone-80.png"/>
-        <bt:Image id="Icon.Ribbon.Settings.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/settings-16.png"/>
-        <bt:Image id="Icon.Ribbon.Settings.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/settings-32.png"/>
-        <bt:Image id="Icon.Ribbon.Settings.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/settings-80.png"/>
-        <bt:Image id="Icon.Ribbon.Clean.16" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/clean-16.png"/>
-        <bt:Image id="Icon.Ribbon.Clean.32" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/clean-32.png"/>
-        <bt:Image id="Icon.Ribbon.Clean.80" DefaultValue="http://localhost:{{PORT}}/word-addin/ribbon-icons/clean-80.png"/>
+        <bt:Image id="Icon.Ribbon.Commit.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/commit-16.png"/>
+        <bt:Image id="Icon.Ribbon.Commit.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/commit-32.png"/>
+        <bt:Image id="Icon.Ribbon.Commit.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/commit-80.png"/>
+        <bt:Image id="Icon.Ribbon.Graph.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/graph-16.png"/>
+        <bt:Image id="Icon.Ribbon.Graph.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/graph-32.png"/>
+        <bt:Image id="Icon.Ribbon.Graph.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/graph-80.png"/>
+        <bt:Image id="Icon.Ribbon.Compare.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/compare-16.png"/>
+        <bt:Image id="Icon.Ribbon.Compare.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/compare-32.png"/>
+        <bt:Image id="Icon.Ribbon.Compare.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/compare-80.png"/>
+        <bt:Image id="Icon.Ribbon.ImportReview.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/import-review-16.png"/>
+        <bt:Image id="Icon.Ribbon.ImportReview.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/import-review-32.png"/>
+        <bt:Image id="Icon.Ribbon.ImportReview.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/import-review-80.png"/>
+        <bt:Image id="Icon.Ribbon.Merge.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/merge-16.png"/>
+        <bt:Image id="Icon.Ribbon.Merge.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/merge-32.png"/>
+        <bt:Image id="Icon.Ribbon.Merge.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/merge-80.png"/>
+        <bt:Image id="Icon.Ribbon.BranchNew.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/branch-new-16.png"/>
+        <bt:Image id="Icon.Ribbon.BranchNew.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/branch-new-32.png"/>
+        <bt:Image id="Icon.Ribbon.BranchNew.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/branch-new-80.png"/>
+        <bt:Image id="Icon.Ribbon.BranchSwitch.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/branch-switch-16.png"/>
+        <bt:Image id="Icon.Ribbon.BranchSwitch.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/branch-switch-32.png"/>
+        <bt:Image id="Icon.Ribbon.BranchSwitch.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/branch-switch-80.png"/>
+        <bt:Image id="Icon.Ribbon.BranchDelete.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/branch-delete-16.png"/>
+        <bt:Image id="Icon.Ribbon.BranchDelete.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/branch-delete-32.png"/>
+        <bt:Image id="Icon.Ribbon.BranchDelete.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/branch-delete-80.png"/>
+        <bt:Image id="Icon.Ribbon.Preview.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/preview-16.png"/>
+        <bt:Image id="Icon.Ribbon.Preview.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/preview-32.png"/>
+        <bt:Image id="Icon.Ribbon.Preview.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/preview-80.png"/>
+        <bt:Image id="Icon.Ribbon.Export.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/export-16.png"/>
+        <bt:Image id="Icon.Ribbon.Export.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/export-32.png"/>
+        <bt:Image id="Icon.Ribbon.Export.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/export-80.png"/>
+        <bt:Image id="Icon.Ribbon.Restore.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/restore-16.png"/>
+        <bt:Image id="Icon.Ribbon.Restore.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/restore-32.png"/>
+        <bt:Image id="Icon.Ribbon.Restore.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/restore-80.png"/>
+        <bt:Image id="Icon.Ribbon.Project.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/project-16.png"/>
+        <bt:Image id="Icon.Ribbon.Project.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/project-32.png"/>
+        <bt:Image id="Icon.Ribbon.Project.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/project-80.png"/>
+        <bt:Image id="Icon.Ribbon.Overview.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/overview-16.png"/>
+        <bt:Image id="Icon.Ribbon.Overview.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/overview-32.png"/>
+        <bt:Image id="Icon.Ribbon.Overview.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/overview-80.png"/>
+        <bt:Image id="Icon.Ribbon.Pull.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/pull-16.png"/>
+        <bt:Image id="Icon.Ribbon.Pull.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/pull-32.png"/>
+        <bt:Image id="Icon.Ribbon.Pull.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/pull-80.png"/>
+        <bt:Image id="Icon.Ribbon.Push.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/push-16.png"/>
+        <bt:Image id="Icon.Ribbon.Push.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/push-32.png"/>
+        <bt:Image id="Icon.Ribbon.Push.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/push-80.png"/>
+        <bt:Image id="Icon.Ribbon.Fetch.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/fetch-16.png"/>
+        <bt:Image id="Icon.Ribbon.Fetch.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/fetch-32.png"/>
+        <bt:Image id="Icon.Ribbon.Fetch.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/fetch-80.png"/>
+        <bt:Image id="Icon.Ribbon.Link.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/link-16.png"/>
+        <bt:Image id="Icon.Ribbon.Link.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/link-32.png"/>
+        <bt:Image id="Icon.Ribbon.Link.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/link-80.png"/>
+        <bt:Image id="Icon.Ribbon.Clone.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/clone-16.png"/>
+        <bt:Image id="Icon.Ribbon.Clone.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/clone-32.png"/>
+        <bt:Image id="Icon.Ribbon.Clone.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/clone-80.png"/>
+        <bt:Image id="Icon.Ribbon.Settings.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/settings-16.png"/>
+        <bt:Image id="Icon.Ribbon.Settings.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/settings-32.png"/>
+        <bt:Image id="Icon.Ribbon.Settings.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/settings-80.png"/>
+        <bt:Image id="Icon.Ribbon.Clean.16" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/clean-16.png"/>
+        <bt:Image id="Icon.Ribbon.Clean.32" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/clean-32.png"/>
+        <bt:Image id="Icon.Ribbon.Clean.80" DefaultValue="https://motawa-zeng.github.io/WordGit/addins/word-officejs/ribbon-icons/clean-80.png"/>
       </bt:Images>
       <bt:Urls>
         <bt:Url id="Commands.Url" DefaultValue="http://localhost:{{PORT}}/word-addin/commands.html"/>
